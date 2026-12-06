@@ -1,5 +1,5 @@
-import { Dashboard } from "./dashboard";
+import { ArchePage } from "@/components/arche/ArchePage";
 
-export default function Home() {
-  return <Dashboard />;
+export default function Page() {
+  return <ArchePage />;
 }
