@@ -66,10 +66,6 @@ contract RolloverVaultPolicyTest is VaultFixture {
         vault.setPolicy(_policy(minReserveBps, floorPerUnit));
     }
 
-    function _warpToEpoch(uint256 epoch) private {
-        vm.warp(vault.epochStart(epoch));
-    }
-
     function _assertPolicy(RolloverVault.Policy memory actual, uint16 minReserveBps, uint128 floorPerUnit) private pure {
         assertEq(actual.minReserveBps, minReserveBps);
         assertEq(actual.floorPerUnit, floorPerUnit);

@@ -57,6 +57,17 @@ abstract contract VaultFixture is Test {
         cap.mint(address(vault), amount);
     }
 
+    /// @notice Opens the sell window for `epoch` as the agent.
+    function _openWindow(uint256 epoch, uint256 reserve, uint256 sellable, uint256 startPrice) internal {
+        vm.prank(agent);
+        vault.openWindow(epoch, reserve, sellable, startPrice);
+    }
+
+    /// @notice Moves the clock to the first second of `epoch`.
+    function _warpToEpoch(uint256 epoch) internal {
+        vm.warp(vault.epochStart(epoch));
+    }
+
     /// @notice One whole rCAP share in base units.
     function _oneShare() internal view returns (uint256) {
         return 10 ** vault.decimals();
