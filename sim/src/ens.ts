@@ -40,7 +40,7 @@ export const ENS = {
 export const TEXT_KEYS = ["url", "rollover.lstoken", "rollover.source", "rollover.epoch", "rollover.floor"] as const;
 
 /** What `rollover.source` says when `--source` is not given: the capacity behind the vault. */
-const DEFAULT_SOURCE = "mock CAP provider: Groq llama-3.1-8b-instant via the Rollover gateway (OpenAI-compatible)";
+const DEFAULT_SOURCE = "mock CAP provider: Groq qwen/qwen3.8-27b via the Rollover gateway (OpenAI-compatible)";
 
 /** Every resolver role and its admin role, as in the ENSv2 Verifiable Factory guide. */
 const ALL_ROLES = 0x1111111111111111111111111111111111111111111111111111111111111111n;
