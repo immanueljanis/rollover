@@ -104,6 +104,45 @@ The dashboard (`web/`, Next.js) reads two sources:
 - `WindowOpened`, `SaleSettled` and `Compounded` events and the `rCAP` exchange rate, from Sepolia through viem
 - per-epoch metrics, the current quote and the reverted transaction list, from the gateway
 
+### D13. Configuration lives with each deployable; the chain is the source of truth
+Each deployable unit owns its config and its `.env.example`. No root `.env` is shared.
+
+| Unit | Env holds | Reads from chain |
+|---|---|---|
+| `contracts/` | `RPC_URL`, `ETHERSCAN_API_KEY`, and deploy parameters (agent address, epoch length, units per token, minimum reserve, floor, fee). The deployer signs with a Foundry keystore account (`--account`), never a raw key in `.env`. | Nothing |
+| `server/` | `RPC_URL`, `AGENT_PRIVATE_KEY`, `VAULT` (ENS name or address), upstream model settings, list price, `PORT` | USDC, `CAP`, PoolManager, epoch length and units per token, all from the vault |
+| `sim/` | `RPC_URL`, `VAULT`, `SIM_MNEMONIC` | Everything else, through ENS and the vault |
+| `web/` | `NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_VAULT` | Gateway URL from the ENS `url` record; the rest from the vault |
+
+Why this split:
+- Deploy parameters are written once, into the vault, and every other unit reads them back. A value therefore cannot drift between services.
+- Owners and buyers are simulation actors, not configuration. `sim` derives as many accounts as it needs from one mnemonic, and the counts are CLI flags (`--owners 3 --buyers 2`).
+- *Alternative rejected:* one key variable per actor (`OWNER_A_PRIVATE_KEY`, ...). It fixes the actor count in config and spreads keys across one shared file.
+
+### D14. Package layout: a pure domain core and adapters at the edges
+
+```
+contracts/          Solidity: CAP, vault (Foundry)
+packages/core/      pure TypeScript domain rules, no I/O:
+                    epoch math, buyer admission, price curve,
+                    demand forecast, reserve proposal, vault ABI
+server/src/
+  config.ts         env parsing (D13)
+  chain/            viem clients; vault reads and writes
+  provider/         mock capacity provider (capacity-gateway)
+  gateway/          owner and paid routes, settlement queue (capacity-sales)
+  planner/          planning loop (sell-planning, revenue-compounding)
+  index.ts          composition root: wires config, chain and modules
+sim/                owner usage simulators and buyer agents (buyer-agent)
+web/                dashboard (vault-dashboard)
+```
+
+Why this layout:
+- The rules that decide money and priority are pure functions in `packages/core`. Unit tests cover them without a chain or a server.
+- `server`, `sim` and `web` reuse the same functions. The dashboard therefore draws exactly the curve the gateway quotes.
+- Modules depend inward only: adapters (chain, HTTP) call core, and core calls nothing. `index.ts` is the only place that wires modules together.
+- Each package is created by the first task that needs it, not ahead of time.
+
 ## Risks / Trade-offs
 
 | Risk | Mitigation |
