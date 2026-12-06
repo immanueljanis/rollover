@@ -210,6 +210,13 @@ export class Gateway {
     }
   }
 
+  /** Owners that made a request or already have history, as lowercase addresses. */
+  seenOwners(): Address[] {
+    const seen = new Set<string>(this.history.keys());
+    for (const state of this.epochs.values()) for (const owner of state.ownerUsedBy.keys()) seen.add(owner);
+    return [...seen] as Address[];
+  }
+
   ownerHistory(owner: Address): readonly number[] {
     return this.history.get(owner.toLowerCase()) ?? [];
   }

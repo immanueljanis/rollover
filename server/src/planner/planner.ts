@@ -85,7 +85,7 @@ export class Planner {
       const now = this.chain.now();
       const epoch = epochAt(this.chain.clock, now);
       if (epoch !== this.lastEpoch) {
-        if (this.lastEpoch !== undefined) this.gateway.closeEpoch(this.lastEpoch, await this.chain.owners());
+        if (this.lastEpoch !== undefined) this.gateway.closeEpoch(this.lastEpoch, await this.owners());
         this.lastEpoch = epoch;
         await this.gateway.track(epoch);
       }
@@ -144,12 +144,18 @@ export class Planner {
 
   /** Each owner's forecast: P90 of their history, or their full allowance when they have none. */
   private async forecasts(capacity: number): Promise<number[]> {
-    const [owners, total] = await Promise.all([this.chain.owners(), this.chain.totalShares()]);
+    const [owners, total] = await Promise.all([this.owners(), this.chain.totalShares()]);
     const shares = await Promise.all(owners.map((owner) => this.chain.shares(owner)));
     return owners
       .map((owner, i) => ({ owner, shares: shares[i] }))
       .filter((entry) => entry.shares > 0n)
       .map((entry) => forecastOwner(this.gateway.ownerHistory(entry.owner), ownerAllowance(capacity, entry.shares, total)));
+  }
+
+  /** Owners from deposit logs plus the owners the gateway has seen, without duplicates. */
+  private async owners(): Promise<Address[]> {
+    const all = [...(await this.chain.owners()), ...this.gateway.seenOwners()];
+    return [...new Set(all.map((owner) => owner.toLowerCase()))] as Address[];
   }
 
   /** Swaps the vault's USDC revenue into CAP once per epoch; nothing to do while the vault holds no USDC. */

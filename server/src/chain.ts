@@ -64,8 +64,8 @@ export interface VaultReader {
 const DEPOSIT_EVENT = parseAbiItem(
   "event Deposit(address indexed sender, address indexed owner, uint256 assets, uint256 shares)",
 );
-const LOG_CHUNK = 5_000n;
-const OWNER_LOOKBACK = 50_000n;
+const LOG_CHUNK = 1_000n;
+const OWNER_LOOKBACK = 4_500n;
 
 /**
  * viem adapter for the vault on Sepolia. Every agent transaction goes through one promise chain, so the planner
@@ -233,15 +233,19 @@ export class Chain implements VaultReader {
   }
 
   /**
-   * Every address that ever received `rCAP` through a deposit. Scans `Deposit` logs in chunks, starting
-   * `OWNER_LOOKBACK` blocks back on the first call (about a week of Sepolia blocks) and incrementally after that.
+   * Addresses that received `rCAP` through a deposit. Scans `Deposit` logs in chunks, starting `OWNER_LOOKBACK`
+   * blocks back on the first call and incrementally after that. Public RPCs prune older logs ("pruned history
+   * unavailable" past about 5,000 blocks on publicnode), so a chunk that fails is skipped; the planner also counts
+   * the owners the gateway has seen.
    */
   async owners(): Promise<Address[]> {
     const latest = await this.public.getBlockNumber();
     let from = this.scannedTo === 0n ? (latest > OWNER_LOOKBACK ? latest - OWNER_LOOKBACK : 0n) : this.scannedTo + 1n;
     while (from <= latest) {
       const to = from + LOG_CHUNK - 1n < latest ? from + LOG_CHUNK - 1n : latest;
-      const logs = await this.public.getLogs({ address: this.vault, event: DEPOSIT_EVENT, fromBlock: from, toBlock: to });
+      const logs = await this.public
+        .getLogs({ address: this.vault, event: DEPOSIT_EVENT, fromBlock: from, toBlock: to })
+        .catch(() => []);
       for (const log of logs) if (log.args.owner) this.knownOwners.add(log.args.owner);
       this.scannedTo = to;
       from = to + 1n;
