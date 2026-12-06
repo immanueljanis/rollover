@@ -33,3 +33,31 @@ The planning agent and each buyer agent SHALL have an ENS subname under the proj
 #### Scenario: Identify a buyer in sale events
 - **WHEN** the dashboard shows a `SaleSettled` event
 - **THEN** it shows the buyer's ENS name through reverse resolution, falling back to the address when no name exists
+
+### Requirement: Market records are computed from the vault
+The parent name SHALL resolve through a resolver that computes the vault name's `rollover.price`, `rollover.sellable`, `rollover.floor` and `rollover.rate` records from the vault at the resolving block, and forwards every other record to the resolver that holds the written records. Nobody SHALL write these four records.
+
+#### Scenario: Live price
+- **WHEN** a client resolves `rollover.price` of the vault name twice within one epoch
+- **THEN** each value equals the vault window's decaying price at that block, and the second is not higher than the first
+
+### Requirement: Each epoch has a name
+For every epoch N, `N.<vault name>` SHALL resolve to the vault and serve that epoch's window as text records: price, capacity, reserve, sellable, sold, floor and opened state. No subname SHALL need to be registered.
+
+#### Scenario: Epoch receipt
+- **WHEN** a client resolves `rollover.sold` of the current epoch's name
+- **THEN** it gets the units the vault has settled for that window
+
+### Requirement: Buyers check quotes against the name
+A buyer agent SHALL read `rollover.price` of the quote's epoch name before it signs a payment, and SHALL refuse a quote above that price.
+
+#### Scenario: Overpriced quote
+- **WHEN** the gateway quotes more than the epoch name's on-chain price on two reads
+- **THEN** the buyer does not sign, logs the refusal, and counts it in its report
+
+### Requirement: ENSIP-26 agent records
+The vault name SHALL carry the ENSIP-26 `agent-context` record, which says how to buy and which records to check, and an `agent-endpoint[x402]` record with the paid endpoint.
+
+#### Scenario: Agent discovery
+- **WHEN** an ENSIP-26 aware agent reads the vault name
+- **THEN** it finds the paid endpoint and the instructions without any Rollover-specific code

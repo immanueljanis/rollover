@@ -58,6 +58,9 @@
 - [x] 9.1 Register the parent name on Sepolia and create subnames for the vault, the planning agent and each buyer agent, and verify each resolves to the right address
 - [x] 9.2 Set the vault text records (`url`, `rollover.lstoken`, `rollover.source`, `rollover.epoch`, `rollover.floor`) and the primary names for the agents, and verify with a read script that only uses the vault name as input
 - [x] 9.3 Update the floor record when the policy changes, and verify that the record matches the on-chain policy before the next epoch
+- [x] 9.4 Deploy a resolver that computes `rollover.price`, `rollover.sellable`, `rollover.floor` and `rollover.rate` from the vault and serves one name per epoch, point the parent name at it, and verify through the ENSv2 UniversalResolver that the live price matches the vault and the written records still resolve
+- [x] 9.5 Make the buyer agent refuse a quote above the epoch name's on-chain price, and verify with a test that an inflated quote is refused and live that honest quotes are paid
+- [x] 9.6 Publish the ENSIP-26 `agent-context` and `agent-endpoint[x402]` records on the vault name, and verify them with `ens-check`
 
 ## 10. Buyer agents and owner simulators (buyer-agent)
 
