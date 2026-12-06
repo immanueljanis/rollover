@@ -22,9 +22,9 @@
 
 ## 4. Compounding (revenue-compounding)
 
-- [ ] 4.1 Implement `compound` through `PoolManager.unlock` (swap, settle, take) with the protocol fee, and verify with a Sepolia fork test that total assets rise by the `CAP` received
-- [ ] 4.2 Add the slippage checks (`minOut` and `maxSlippageBps` against `slot0`) and the 10% fee cap, and verify the `SlippageExceeded` and fee-cap scenarios with fork tests
-- [ ] 4.3 Verify with a fork test that the exchange rate goes from 1.000 to about 1.020 after a compound that adds 2% to total assets
+- [x] 4.1 Implement `compound` through `PoolManager.unlock` (swap, settle, take) with the protocol fee, and verify with a Sepolia fork test that total assets rise by the `CAP` received
+- [x] 4.2 Add the slippage checks (`minOut` and `maxSlippageBps` against `slot0`) and the 10% fee cap, and verify the `SlippageExceeded` scenario with fork tests and the fee-cap scenario with a unit test
+- [x] 4.3 Verify with a fork test that the exchange rate goes from 1.000 to about 1.020 after a compound that adds 2% to total assets
 
 ## 5. Deployment
 
