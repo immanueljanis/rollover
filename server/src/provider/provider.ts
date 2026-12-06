@@ -36,8 +36,9 @@ export class Provider {
       return { status: 429, retryAfter, body: { error: { message: `quota exhausted, resets in ${retryAfter}s` } } };
     }
     const reply = await this.upstream(request);
-    if (reply.status !== 200) this.ledger.refund(epoch, key);
-    return reply;
+    if (reply.status === 200) return reply;
+    this.ledger.refund(epoch, key);
+    return reply.status === 429 ? { status: 503, body: { error: { message: "upstream rate limited" } } } : reply;
   }
 
   /** The provider's own price per unit and its epoch length (task 6.3). */

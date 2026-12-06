@@ -40,6 +40,14 @@ test("a failed upstream call does not use a unit", async () => {
   assert.deepEqual(provider.ledger.usage(7, HOLDER), { quota: 1, used: 0 });
 });
 
+test("an upstream rate limit is a 503, so it is never mistaken for an exhausted quota", async () => {
+  const { chain } = fakeChain(5);
+  const provider = new Provider(chain, async () => ({ status: 429, body: {} }), 10_000);
+  const reply = await provider.complete(HOLDER, {});
+  assert.equal(reply.status, 503);
+  assert.equal(reply.retryAfter, undefined);
+});
+
 test("expired is empty while the epoch is still open", () => {
   const ledger = new QuotaLedger();
   ledger.open(3, HOLDER, 10);
