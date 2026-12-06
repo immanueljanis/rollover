@@ -1,3 +1,5 @@
+![Rollover — Your AI credit doesn't roll over. Now it does, as yield.](assets/banner.jpg)
+
 # Rollover
 
 **Your AI credit doesn't roll over. Now it does, as yield.**

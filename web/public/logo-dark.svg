@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Deep Architectural Obsidian Canvas -->
+  <rect width="1024" height="1024" fill="#090A0C"/>
+
+  <!-- Subtle Architectural Hairline Rails -->
+  <g stroke="#F5F5F5" stroke-opacity="0.10" stroke-width="1.5">
+    <line x1="68" y1="0" x2="68" y2="1024"/>
+    <line x1="956" y1="0" x2="956" y2="1024"/>
+    <line x1="0" y1="68" x2="1024" y2="68"/>
+    <line x1="0" y1="956" x2="1024" y2="956"/>
+  </g>
+
+  <!-- Precision Corner Registration Crosshairs (+) -->
+  <g stroke="#0700FF" stroke-width="2.5" stroke-linecap="square">
+    <line x1="56" y1="68" x2="80" y2="68"/>
+    <line x1="68" y1="56" x2="68" y2="80"/>
+    <line x1="944" y1="68" x2="968" y2="68"/>
+    <line x1="956" y1="56" x2="956" y2="80"/>
+    <line x1="56" y1="956" x2="80" y2="956"/>
+    <line x1="68" y1="944" x2="68" y2="968"/>
+    <line x1="944" y1="956" x2="968" y2="956"/>
+    <line x1="956" y1="944" x2="956" y2="968"/>
+  </g>
+
+  <!-- Single Unified Path: Ascending Yield Step seamlessly joining Open Epoch Ring at exact -45 deg (90-deg corner) -->
+  <g transform="translate(8, 12)">
+    <path
+      d="M 786 266
+         L 696 266
+         L 696 306
+         L 623.91 378.09
+         A 212 212 0 1 1 553.42 331.44"
+      fill="none"
+      stroke="#F5F5F5"
+      stroke-width="52"
+      stroke-linecap="butt"
+      stroke-linejoin="miter"
+      stroke-miterlimit="10"
+    />
+    <!-- Protected Vault Core: Electric Klein Blue Square -->
+    <rect x="441" y="495" width="66" height="66" fill="#0700FF"/>
+  </g>
+</svg>

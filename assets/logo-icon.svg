@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" rx="224" fill="#090A0C"/>
+  <g transform="translate(512, 512) scale(1.22) translate(-504, -500)">
+    <path
+      d="M 786 266
+         L 696 266
+         L 696 306
+         L 623.91 378.09
+         A 212 212 0 1 1 553.42 331.44"
+      fill="none"
+      stroke="#F5F5F5"
+      stroke-width="58"
+      stroke-linecap="butt"
+      stroke-linejoin="miter"
+      stroke-miterlimit="10"
+    />
+    <rect x="438" y="492" width="72" height="72" fill="#0700FF"/>
+  </g>
+</svg>

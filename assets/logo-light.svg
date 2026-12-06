@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <filter id="paperGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" result="noise"/>
+      <feColorMatrix type="saturate" values="0" in="noise" result="mono"/>
+      <feComponentTransfer in="mono" result="soft">
+        <feFuncA type="linear" slope="0.032"/>
+      </feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="soft" mode="multiply"/>
+    </filter>
+  </defs>
+
+  <!-- Archival Gallery Paper Canvas -->
+  <rect width="1024" height="1024" fill="#F5F5F5"/>
+  <rect width="1024" height="1024" fill="#F5F5F5" filter="url(#paperGrain)"/>
+
+  <!-- Swiss Architectural Hairline Rails (#0700FF @ 22%) -->
+  <g stroke="#0700FF" stroke-opacity="0.22" stroke-width="1.5">
+    <line x1="68" y1="0" x2="68" y2="1024"/>
+    <line x1="956" y1="0" x2="956" y2="1024"/>
+    <line x1="0" y1="68" x2="1024" y2="68"/>
+    <line x1="0" y1="956" x2="1024" y2="956"/>
+  </g>
+
+  <!-- Precision Corner Registration Crosshairs (+) -->
+  <g stroke="#0700FF" stroke-width="2.2" stroke-linecap="square">
+    <line x1="56" y1="68" x2="80" y2="68"/>
+    <line x1="68" y1="56" x2="68" y2="80"/>
+    <line x1="944" y1="68" x2="968" y2="68"/>
+    <line x1="956" y1="56" x2="956" y2="80"/>
+    <line x1="56" y1="956" x2="80" y2="956"/>
+    <line x1="68" y1="944" x2="68" y2="968"/>
+    <line x1="944" y1="956" x2="968" y2="956"/>
+    <line x1="956" y1="944" x2="956" y2="968"/>
+  </g>
+
+  <!-- Single Unified Path: Ascending Yield Step seamlessly joining Open Epoch Ring at exact -45 deg (90-deg corner) -->
+  <g transform="translate(8, 12)">
+    <path
+      d="M 786 266
+         L 696 266
+         L 696 306
+         L 623.91 378.09
+         A 212 212 0 1 1 553.42 331.44"
+      fill="none"
+      stroke="#000000"
+      stroke-width="52"
+      stroke-linecap="butt"
+      stroke-linejoin="miter"
+      stroke-miterlimit="10"
+    />
+    <!-- Protected Vault Core: Electric Klein Blue Square -->
+    <rect x="441" y="495" width="66" height="66" fill="#0700FF"/>
+  </g>
+</svg>
