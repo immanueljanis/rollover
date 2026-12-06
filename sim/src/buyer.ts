@@ -19,6 +19,31 @@ const PACE_MS = 6_000;
 const AUTHORIZATION_TTL = 3_600;
 /** A buyer gives up on its task after this long without finishing it. */
 const RUN_LIMIT_MS = 15 * 60_000;
+/** Wait before re-reading an on-chain price that is below the quote, so a lagging RPC block gets one more chance. */
+const RECHECK_MS = 2_000;
+
+/** Reads one ENS text record, "" when unset; injected so tests run without a chain. */
+export type ReadText = (name: string, key: string) => Promise<string>;
+
+/**
+ * The buyer's check of a quote against ENS: the agent trusts the vault name, not the gateway. Off (undefined) when
+ * the vault is configured by address or its name has no live `rollover.price`. Otherwise returns, for a quote, the
+ * on-chain price of the quote's epoch (`<epoch>.<vault-name>`) when the quote is above it on two reads `RECHECK_MS`
+ * apart, else undefined. The price only falls within an epoch and the block time trails the wall clock, so an
+ * honest quote is never above it. An empty price (window not open) passes, as the gateway enforces the window.
+ */
+async function quoteCheck(readText: ReadText, vaultName: string | undefined, pause: (ms: number) => Promise<void>) {
+  if (!vaultName || !(await readText(vaultName, "rollover.price"))) return undefined;
+  const above = async (quote: Quote) => {
+    const price = await readText(`${quote.epoch}.${vaultName}`, "rollover.price");
+    return price !== "" && quote.pricePerUnit > Number(price) ? price : undefined;
+  };
+  return async (quote: Quote): Promise<string | undefined> => {
+    if (!(await above(quote))) return undefined;
+    await pause(RECHECK_MS);
+    return above(quote);
+  };
+}
 
 interface Result {
   readonly document: number;
@@ -69,14 +94,25 @@ async function signPayment(account: HDAccount, quote: Quote): Promise<string> {
 /**
  * Runs one buyer agent's task: one paid completion per document, bought only when the vault's quote is below the
  * provider list price and the agent's maximum, within the budget. Sold-out epochs and expensive quotes are waited
- * out, since the price falls toward the reset. Writes the results and prints the spend report.
+ * out, since the price falls toward the reset. A quote above the vault name's on-chain price is refused and counted
+ * (`quoteCheck`). Writes the results and prints the spend report. A failed ENS read counts as an empty record.
  */
-export async function runBuyer(ctx: SimContext, account: HDAccount, name: string, limits: Omit<BuyerLimits, "listPrice">): Promise<SpendReport> {
+export async function runBuyer(
+  ctx: SimContext,
+  account: HDAccount,
+  name: string,
+  limits: Omit<BuyerLimits, "listPrice">,
+  readText: ReadText = (ensName, key) => ctx.client.getEnsText({ name: ensName, key }).then((value) => value ?? "", () => ""),
+  pause: (ms: number) => Promise<void> = sleep,
+): Promise<SpendReport & { refusedAboveChain: number }> {
   const pricing = (await (await fetch(`${ctx.gatewayUrl}/pricing`)).json()) as { listPricePerUnit: number };
   const full: BuyerLimits = { ...limits, listPrice: pricing.listPricePerUnit };
+  const check = await quoteCheck(readText, ctx.byAddress ? undefined : ctx.vaultName, pause);
+  if (!check) console.log(`[${name}] ENS live price not available; on-chain quote check off`);
   const results: Result[] = [];
   const prices: number[] = [];
   let skipped = 0;
+  let refusedAboveChain = 0;
   const started = Date.now();
   const url = `${ctx.gatewayUrl}/v1/chat/completions`;
   const post = (headers: Record<string, string>, document: string) =>
@@ -86,7 +122,7 @@ export async function runBuyer(ctx: SimContext, account: HDAccount, name: string
     const unpaid = await post({}, DOCUMENTS[index]);
     if (unpaid.status !== 402) {
       console.log(`[${name}] expected 402, got ${unpaid.status}; retrying`);
-      await sleep(PACE_MS);
+      await pause(PACE_MS);
       continue;
     }
     const { quote } = (await unpaid.json()) as { quote: Quote };
@@ -98,7 +134,14 @@ export async function runBuyer(ctx: SimContext, account: HDAccount, name: string
     if (decision !== "buy") {
       skipped += 1;
       console.log(`[${name}] skip doc ${index}: quote ${quote.pricePerUnit} is ${decision}`);
-      await sleep(PACE_MS);
+      await pause(PACE_MS);
+      continue;
+    }
+    const onChain = check && (await check(quote));
+    if (onChain) {
+      refusedAboveChain += 1;
+      console.log(`[${name}] quote ${quote.pricePerUnit} above on-chain price ${onChain}; not paying`);
+      await pause(PACE_MS);
       continue;
     }
     const paid = await post({ [PAYMENT_HEADER]: await signPayment(account, quote) }, DOCUMENTS[index]);
@@ -112,10 +155,10 @@ export async function runBuyer(ctx: SimContext, account: HDAccount, name: string
     } else {
       console.log(`[${name}] doc ${index} not served (${paid.status}): ${JSON.stringify(body.error ?? body).slice(0, 120)}`);
     }
-    await sleep(PACE_MS);
+    await pause(PACE_MS);
   }
 
-  const report = spendReport(prices, full.listPrice, skipped, DOCUMENTS.length);
+  const report = { ...spendReport(prices, full.listPrice, skipped, DOCUMENTS.length), refusedAboveChain };
   await mkdir("results", { recursive: true });
   await writeFile(`results/${name}.json`, JSON.stringify({ buyer: account.address, report, results }, null, 2));
   console.log(`[${name}] report ${JSON.stringify(report)}`);

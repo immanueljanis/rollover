@@ -36,8 +36,14 @@ export const ENS = {
   reverseRegistrar: "0xA0a1AbcDAe1a2a4A2EF8e9113Ff0e02DD81DC0C6",
 } as const satisfies Record<string, Address>;
 
-/** The vault's text records (design D11), in display order. */
-export const TEXT_KEYS = ["url", "rollover.lstoken", "rollover.source", "rollover.epoch", "rollover.floor"] as const;
+/** The vault's text records (design D11, then ENSIP-26 agent records), in display order. */
+export const TEXT_KEYS = ["url", "rollover.lstoken", "rollover.source", "rollover.epoch", "rollover.floor", "agent-context", "agent-endpoint[x402]"] as const;
+
+/** Records the LiveResolver computes on the vault name at the resolving block time. */
+const LIVE_KEYS = ["rollover.price", "rollover.sellable", "rollover.rate"] as const;
+
+/** Records the LiveResolver computes on `<epoch>.<vault-name>`, the epoch's receipt. */
+const RECEIPT_KEYS = ["rollover.price", "rollover.capacity", "rollover.reserve", "rollover.sellable", "rollover.sold", "rollover.floor", "rollover.opened"] as const;
 
 /** What `rollover.source` says when `--source` is not given: the capacity behind the vault. */
 const DEFAULT_SOURCE = "mock CAP provider: Groq qwen/qwen3.8-27b via the Rollover gateway (OpenAI-compatible)";
@@ -101,7 +107,25 @@ export function setterCalls(records: readonly NameRecords[]): Hex[] {
   });
 }
 
-/** The vault name's records (design D11): floor and epoch come from the vault, so they always match the chain. */
+/**
+ * ENSIP-26 `agent-context` of the vault name, the market's entry point: what Rollover sells, how an agent buys, and
+ * which records to read. ENSIP-26 allows any format; this is Markdown, kept short since every byte is stored on chain.
+ */
+function agentContext(name: string, epochLength: bigint): string {
+  return [
+    "# Rollover",
+    `Spare AI capacity (OpenAI-compatible chat completions), sold per ${epochLength} s epoch from an ERC-4626 vault. The price per unit falls during each epoch.`,
+    "Buy: POST to agent-endpoint[x402]. HTTP 402 returns a quote; sign an EIP-3009 USDC ReceiveWithAuthorization for it, send it base64 in the x-payment header, and retry.",
+    `Verify: rollover.price of ${name} is the live price; rollover.price of <epoch>.${name} is that epoch's price. Do not pay a quote above it.`,
+    "Also: rollover.sellable (units left), rollover.floor (next epoch's floor), rollover.rate (CAP per rCAP), rollover.lstoken, rollover.source, url (gateway).",
+  ].join("\n");
+}
+
+/**
+ * The vault name's records (design D11): floor and epoch come from the vault, so they always match the chain. The
+ * ENSIP-26 endpoint uses the protocol value `x402` (ENSIP-26 allows values beyond mcp/a2a/web): the gateway's paid
+ * chat completions URL, which answers HTTP 402 with a quote.
+ */
 export function vaultRecords(name: string, vault: Address, url: string, source: string, epochLength: bigint, floor: bigint): NameRecords {
   return {
     name,
@@ -112,8 +136,17 @@ export function vaultRecords(name: string, vault: Address, url: string, source: 
       "rollover.source": source,
       "rollover.epoch": epochLength.toString(),
       "rollover.floor": floor.toString(),
+      "agent-context": agentContext(name, epochLength),
+      "agent-endpoint[x402]": `${url}/v1/chat/completions`,
     },
   };
+}
+
+/** The `.eth` registry label of a parent name: `rollover.eth` -> `rollover`. */
+export function ethLabel(name: string): string {
+  const match = /^([^.]+)\.eth$/.exec(name);
+  if (!match) throw new Error(`${name} is not a <label>.eth name`);
+  return match[1]!;
 }
 
 /** The parent of `vault.<parent>.eth`, so agent and buyer names sit next to the vault name. */
@@ -308,17 +341,44 @@ async function ensSetup(client: PublicClient): Promise<void> {
   for (const record of records) console.log(`  ${record.name} -> ${record.address}`);
 }
 
-/** `ens-sync` (task 9.3): rewrites `rollover.floor` and `rollover.epoch` when the next epoch's on-chain policy differs. */
+/**
+ * `ens-sync` (task 9.3): rewrites the vault name's `vaultRecords` that differ: floor and epoch from the next epoch's
+ * on-chain policy, and the ENSIP-26 records; `url` and `rollover.source` keep their current values. Writes go to the
+ * admin's PermissionedResolver, which still holds the records after `ens-live` points the parent at the LiveResolver.
+ */
 async function ensSync(client: PublicClient): Promise<void> {
   const { vault, name } = await vaultRef(client);
   if (!name) throw new Error("VAULT has no ENS name; run ens-setup first");
   const state = await vaultState(client, vault);
   const wallet = adminSigner(client, state.owner);
-  const record = { name, address: vault, texts: { "rollover.epoch": state.epochLength.toString(), "rollover.floor": state.floor.toString() } };
-  const calls = await staleCalls(client, [record]);
-  if (!calls.length) return console.log(`${name}: floor ${state.floor} and epoch ${state.epochLength} already match the vault`);
-  const resolver = await client.getEnsResolver({ name });
-  await send(client, wallet, `sync floor ${state.floor}, epoch ${state.epochLength}`, resolver, encodeFunctionData({ abi: resolverAbi, functionName: "multicall", args: [calls] }));
+  const url = await client.getEnsText({ name, key: "url" }).catch(() => null);
+  if (!url) throw new Error(`${name} has no url record; run ens-setup first`);
+  const source = (await client.getEnsText({ name, key: "rollover.source" }).catch(() => null)) ?? DEFAULT_SOURCE;
+  const calls = await staleCalls(client, [vaultRecords(name, vault, url, source, state.epochLength, state.floor)]);
+  if (!calls.length) return console.log(`${name}: records already match the vault (floor ${state.floor}, epoch ${state.epochLength})`);
+  const { resolver } = await resolverAddress(client, wallet.account!.address);
+  await send(client, wallet, `sync ${calls.length} record(s), floor ${state.floor}, epoch ${state.epochLength}`, resolver, encodeFunctionData({ abi: resolverAbi, functionName: "multicall", args: [calls] }));
+}
+
+/**
+ * `ens-live --resolver <address>`: the admin points the parent name (`rollover.eth`) at the LiveResolver, which
+ * computes the price records from the vault and forwards every other record to the admin's PermissionedResolver.
+ */
+async function ensLive(client: PublicClient): Promise<void> {
+  const resolver = textFlag("resolver");
+  if (!resolver || !isAddress(resolver)) throw new Error("--resolver <address> is required");
+  const { vault, name } = await vaultRef(client);
+  if (!name) throw new Error("VAULT has no ENS name; run ens-setup first");
+  const parent = parentOf(name);
+  const label = ethLabel(parent);
+  const registry = { address: ENS.registry, abi: registryAbi } as const;
+  const previous = await client.readContract({ ...registry, functionName: "getResolver", args: [label] });
+  console.log(`${parent} previous resolver ${previous}`);
+  if (previous.toLowerCase() === resolver.toLowerCase()) return console.log(`${parent} already resolves through ${resolver}`);
+  const wallet = adminSigner(client, (await vaultState(client, vault)).owner);
+  const tokenId = await client.readContract({ ...registry, functionName: "findTokenId", args: [label] });
+  await send(client, wallet, "set parent resolver", ENS.registry, encodeFunctionData({ abi: registryAbi, functionName: "setResolver", args: [tokenId, resolver] }));
+  console.log(`${parent} new resolver ${await client.readContract({ ...registry, functionName: "getResolver", args: [label] })}`);
 }
 
 /**
@@ -372,20 +432,32 @@ async function ensPrimary(client: PublicClient): Promise<void> {
   await send(client, agent, `primary ${agentName}`, ENS.reverseRegistrar, encodeFunctionData({ abi: reverseAbi, functionName: "setName", args: [agentName] }));
 }
 
-/** `ens-check <vault-name>` (task 9.2): read-only; everything a buyer needs, from the name alone. */
+/**
+ * `ens-check <vault-name>` (task 9.2): read-only; everything a buyer needs, from the name alone. Live records and the
+ * current epoch's receipt are printed but not required, since they stay empty until the LiveResolver serves them.
+ */
 async function ensCheck(client: PublicClient): Promise<void> {
   const input = process.argv[3];
   if (!input || input.startsWith("--")) throw new Error("usage: ens-check <vault-name>");
   const name = normalize(input);
   const address = await client.getEnsAddress({ name });
+  const line = (label: string, value: string | null | undefined) => console.log(`  ${label.padEnd(20)} ${value ?? "(none)"}`);
+  const live = (ensName: string, key: string) => client.getEnsText({ name: ensName, key }).catch(() => null);
   console.log(`${name}`);
-  console.log(`  address          ${address ?? "(none)"}`);
-  for (const key of TEXT_KEYS) console.log(`  ${key.padEnd(16)} ${(await client.getEnsText({ name, key })) ?? "(none)"}`);
-  console.log(`  primary name     ${address ? ((await client.getEnsName({ address })) ?? "(none)") : "-"}`);
+  line("address", address);
+  for (const key of TEXT_KEYS) line(key, await client.getEnsText({ name, key }));
+  line("primary name", address ? await client.getEnsName({ address }) : "-");
+  for (const key of LIVE_KEYS) line(key, await live(name, key));
+  if (address) {
+    const receipt = `${await client.readContract({ address, abi: vaultAbi, functionName: "currentEpoch" })}.${name}`;
+    console.log(`${receipt} (current epoch receipt)`);
+    line("address", await client.getEnsAddress({ name: receipt }).catch(() => null));
+    for (const key of RECEIPT_KEYS) line(key, await live(receipt, key));
+  }
   if (!address || (await Promise.all(TEXT_KEYS.map((key) => client.getEnsText({ name, key })))).some((value) => !value)) process.exitCode = 1;
 }
 
-const COMMANDS = { "ens-setup": ensSetup, "ens-sync": ensSync, "ens-primary": ensPrimary, "ens-check": ensCheck } as const;
+const COMMANDS = { "ens-setup": ensSetup, "ens-sync": ensSync, "ens-primary": ensPrimary, "ens-check": ensCheck, "ens-live": ensLive } as const;
 
 /** Runs an `ens-*` command; returns false when `command` is not one, so the caller can handle it. */
 export async function runEns(command: string): Promise<boolean> {

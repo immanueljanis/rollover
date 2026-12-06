@@ -13,11 +13,13 @@ const USAGE = `usage: pnpm --filter @rollover/sim sim <command> [--owners N] [--
   run      owners and buyers together
   ens-setup --label <parent> [--url <gateway>] [--source <text>] [--buyers N]
                admin: register <parent>.eth if needed, then the vault, agent and buyer names and the vault records
-  ens-sync     admin: update rollover.floor and rollover.epoch from the vault policy of the next epoch
+  ens-sync     admin: update rollover.floor, rollover.epoch and the ENSIP-26 agent records of the vault name
   ens-primary [--buyers N]
                primary names: buyers (admin funds their gas), vault (admin as Ownable owner), agent (AGENT_PRIVATE_KEY)
+  ens-live --resolver <address>
+               admin: point the parent name at the LiveResolver (live price records); prints the previous and new resolver
   ens-check <vault-name>
-               read-only: resolve the vault name and print its address and text records`;
+               read-only: resolve the vault name and print its address, text records, live records and epoch receipt`;
 
 /** CLI entry: actors come from SIM_MNEMONIC, and their counts are flags, never config (design D13). */
 async function main(): Promise<void> {

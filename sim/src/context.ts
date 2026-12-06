@@ -9,6 +9,8 @@ export interface SimContext {
   readonly rpcUrl: string;
   readonly vault: Address;
   readonly vaultName?: string;
+  /** `VAULT` is an address, so `vaultName` (if any) came from the vault's primary name. */
+  readonly byAddress: boolean;
   readonly gatewayUrl: string;
   readonly mnemonic: string;
 }
@@ -36,7 +38,7 @@ export async function loadContext(): Promise<SimContext> {
   const fromEns = vaultName ? await client.getEnsText({ name: vaultName, key: "url" }).catch(() => null) : null;
   const gatewayUrl = (fromEns || process.env.GATEWAY_URL?.trim() || "").replace(/\/$/, "");
   if (!gatewayUrl) throw new Error("no gateway URL: set the vault name's `url` text record, or GATEWAY_URL for development");
-  return { client, rpcUrl, vault, vaultName, gatewayUrl, mnemonic };
+  return { client, rpcUrl, vault, vaultName, byAddress: isAddress(vaultRef), gatewayUrl, mnemonic };
 }
 
 /** Owner `i` is `m/44'/60'/0'/0/i`. */

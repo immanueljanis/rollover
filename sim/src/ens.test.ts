@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodeFunctionData, parseAbi } from "viem";
-import { parentOf, setterCalls, TEXT_KEYS, vaultRecords } from "./ens.ts";
+import { ethLabel, parentOf, setterCalls, TEXT_KEYS, vaultRecords } from "./ens.ts";
 
 const VAULT = "0x3a0Ed69808b40025fD50888E4d131F31F1558f5e";
 const setters = parseAbi([
@@ -9,12 +9,27 @@ const setters = parseAbi([
   "function setText(bytes name, string key, string value)",
 ]);
 
-test("vault records carry the five D11 keys with on-chain values as decimal strings", () => {
+test("vault records carry the D11 and ENSIP-26 keys with on-chain values as decimal strings", () => {
   const record = vaultRecords("vault.rollover.eth", VAULT, "https://gw.example", "mock", 60n, 5_000n);
   assert.deepEqual(Object.keys(record.texts!), [...TEXT_KEYS]);
   assert.equal(record.texts!["rollover.epoch"], "60");
   assert.equal(record.texts!["rollover.floor"], "5000");
   assert.equal(record.texts!["rollover.lstoken"], VAULT);
+});
+
+test("ENSIP-26: agent-context describes the market and agent-endpoint[x402] is the gateway's paid completions URL", () => {
+  const texts = vaultRecords("vault.rollover.eth", VAULT, "https://gw.example", "mock", 60n, 5_000n).texts!;
+  assert.equal(texts["agent-endpoint[x402]"], "https://gw.example/v1/chat/completions");
+  const context = texts["agent-context"]!;
+  for (const pointer of ["agent-endpoint[x402]", "rollover.price", "<epoch>.vault.rollover.eth", "rollover.sellable", "rollover.rate", "60 s", "402"]) {
+    assert.ok(context.includes(pointer), `agent-context mentions ${pointer}`);
+  }
+});
+
+test("ens-live sets the resolver of the .eth label of the parent name", () => {
+  assert.equal(ethLabel("rollover.eth"), "rollover");
+  assert.throws(() => ethLabel("a.rollover.eth"));
+  assert.throws(() => ethLabel("rollover.xyz"));
 });
 
 test("setters take the DNS-encoded full name and ETH coin type 60, address first", () => {
