@@ -1,5 +1,6 @@
 import { buyerAccount, flag, loadContext, ownerAccount } from "./context.ts";
 import { runBuyer } from "./buyer.ts";
+import { runEns } from "./ens.ts";
 import { depositAll, runOwners } from "./owner.ts";
 
 /** Buyer limits in USDC base units: at most 0.009 per unit and 0.20 per run, as in the buyer-agent spec. */
@@ -9,11 +10,19 @@ const USAGE = `usage: pnpm --filter @rollover/sim sim <command> [--owners N] [--
   setup    deposit every owner's CAP into the vault
   owners   run the owner usage simulators
   buyers   run the buyer agents (20 documents each)
-  run      owners and buyers together`;
+  run      owners and buyers together
+  ens-setup --label <parent> [--url <gateway>] [--source <text>] [--buyers N]
+               admin: register <parent>.eth if needed, then the vault, agent and buyer names and the vault records
+  ens-sync     admin: update rollover.floor and rollover.epoch from the vault policy of the next epoch
+  ens-primary [--buyers N]
+               primary names: buyers (admin funds their gas), vault (admin as Ownable owner), agent (AGENT_PRIVATE_KEY)
+  ens-check <vault-name>
+               read-only: resolve the vault name and print its address and text records`;
 
 /** CLI entry: actors come from SIM_MNEMONIC, and their counts are flags, never config (design D13). */
 async function main(): Promise<void> {
   const command = process.argv[2];
+  if (command && (await runEns(command))) return;
   if (!command || !["setup", "owners", "buyers", "run"].includes(command)) {
     console.log(USAGE);
     process.exit(command ? 1 : 0);
