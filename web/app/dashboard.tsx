@@ -315,7 +315,7 @@ function Ledger({
       <EpochCell snap={snap} />
 
       <Cell
-        label="Capacity this epoch"
+        label={state ? <>Capacity, epoch <span className="font-mono tabular-nums">{units(state.epoch)}</span> on chain</> : "Capacity this epoch"}
         sub={
           !state ? "Units the vault's CAP grants per epoch" : state.window.opened ? (
             <>{units(state.window.reserve)} reserved for owners · {units(state.window.sellable)} for sale · {units(state.window.sold)} sold</>
