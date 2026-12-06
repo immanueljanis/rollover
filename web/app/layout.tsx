@@ -25,24 +25,41 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://rollover-jet.vercel.app"),
-  title: "Rollover",
+  title: "Rollover — Liquid Staking for Perishable AI Capacity",
   description:
-    "A liquid staking token for perishable AI capacity: where each epoch's capacity went, the rCAP exchange rate, the live quote and every rejected agent action.",
+    "Your AI credit doesn't roll over. Now it does, as yield. ERC-4626 vault, Uniswap v4 compounding, ENSv2 LiveResolver, and HTTP 402 gasless payments.",
   icons: {
-    apple: "/logo-icon.png",
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-192x192.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [{ url: "/logo-icon.png", sizes: "512x512", type: "image/png" }],
   },
   openGraph: {
+    type: "website",
+    url: "https://rollover-jet.vercel.app",
+    siteName: "Rollover",
     title: "Rollover — Your AI credit doesn't roll over. Now it does, as yield.",
     description:
       "A liquid staking token for perishable AI capacity: ERC-4626 vault, Uniswap v4 compounding, ENSv2 LiveResolver, and HTTP 402 gasless payments.",
-    images: [{ url: "/og-banner.jpg", width: 1376, height: 768, alt: "Rollover — Your AI credit doesn't roll over. Now it does, as yield." }],
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "Rollover — Your AI credit doesn't roll over. Now it does, as yield.",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Rollover — Your AI credit doesn't roll over. Now it does, as yield.",
     description:
       "A liquid staking token for perishable AI capacity: ERC-4626 vault, Uniswap v4 compounding, ENSv2 LiveResolver, and HTTP 402 gasless payments.",
-    images: ["/og-banner.jpg"],
+    images: ["/og-image.png"],
   },
 };
 
