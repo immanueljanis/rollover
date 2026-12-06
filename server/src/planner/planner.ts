@@ -16,6 +16,8 @@ import type { Gateway } from "../gateway/gateway.ts";
 export interface PlannerChain
   extends Pick<VaultReader, "vault" | "clock" | "now" | "window" | "capacity" | "shares" | "totalShares" | "usdcBalance" | "minReserveBps" | "floor"> {
   owners(): Promise<Address[]>;
+  /** The vault's epoch at the latest block, which trails the wall clock by up to one block. */
+  chainEpoch(): Promise<number>;
   write(functionName: "openWindow" | "compound", args: readonly unknown[], gas?: bigint): Promise<Mined>;
 }
 
@@ -42,9 +44,11 @@ export function revertReason(error: unknown): string {
 }
 
 /**
- * The planning loop (sell-planning, revenue-compounding). Each epoch it opens the next epoch's window at
- * mid-epoch from a P90 forecast of owner demand, compounds the revenue received so far, and closes the finished
- * epoch's owner history. Every agent transaction is logged.
+ * The planning loop (sell-planning, revenue-compounding). Each epoch it opens the next epoch's window from a P90
+ * forecast of owner demand as soon as the chain has reached the epoch, compounds the revenue received so far at
+ * mid-epoch, and closes the finished epoch's owner history. Every agent transaction is logged. The next window goes
+ * out at the start of the epoch, not at mid-epoch, because the agent's transactions share one queue with the
+ * settlement batches: under buyer load a mid-epoch window was mined after its epoch had started.
  */
 export class Planner {
   readonly rejections: Rejection[] = [];
@@ -90,9 +94,9 @@ export class Planner {
         await this.gateway.track(epoch);
       }
       if (!this.tried.has(epoch)) await this.open(epoch);
-      if (elapsedInEpoch(this.chain.clock, now) >= this.chain.clock.length / 2) {
-        if (!this.tried.has(epoch + 1)) await this.open(epoch + 1);
-        if (!this.compounded.has(epoch)) await this.compound(epoch);
+      if (!this.tried.has(epoch + 1) && (await this.chain.chainEpoch()) >= epoch) await this.open(epoch + 1);
+      if (elapsedInEpoch(this.chain.clock, now) >= this.chain.clock.length / 2 && !this.compounded.has(epoch)) {
+        await this.compound(epoch);
       }
     } catch (error) {
       this.note(this.lastEpoch ?? 0, `tick failed: ${revertReason(error)}`);
@@ -101,7 +105,10 @@ export class Planner {
     }
   }
 
-  /** Opens `epoch`'s window unless it is open already; retries once with the policy minimum on `OverReserve`. */
+  /**
+   * Opens `epoch`'s window unless it is open already; retries once with the policy minimum on `OverReserve`. An
+   * `EpochTooFar` means the node answered from a block before the epoch began, so the next tick tries again.
+   */
   private async open(epoch: number): Promise<void> {
     this.tried.add(epoch);
     if ((await this.chain.window(epoch)).opened) return;
@@ -123,6 +130,7 @@ export class Planner {
       await this.openWith(epoch, plan.reserve, plan.sellable, price, demand);
     } catch (error) {
       const reason = revertReason(error);
+      if (reason === "EpochTooFar") return void this.tried.delete(epoch);
       this.rejections.push({ reason, epoch, at: this.chain.now() });
       this.note(epoch, `window rejected: ${reason}`);
       if (reason !== "OverReserve") return;

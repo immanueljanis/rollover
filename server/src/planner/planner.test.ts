@@ -10,7 +10,7 @@ import { Planner, revertReason, type PlannerChain } from "./planner.ts";
 const VAULT: Address = "0x00000000000000000000000000000000000000f1";
 const OWNER: Address = "0x00000000000000000000000000000000000000a1";
 
-function reverted(errorName: "OverReserve" | "BelowFloor"): Error {
+function reverted(errorName: "OverReserve" | "BelowFloor" | "EpochTooFar"): Error {
   const cause = new ContractFunctionRevertedError({
     abi: vaultAbi,
     data: encodeErrorResult({ abi: vaultAbi, errorName }),
@@ -19,7 +19,7 @@ function reverted(errorName: "OverReserve" | "BelowFloor"): Error {
   return new ContractFunctionExecutionError(cause, { abi: vaultAbi, functionName: "openWindow", args: [] });
 }
 
-function setup(firstWrite: () => Mined) {
+function setup(firstWrite: () => Mined, overrides: Partial<PlannerChain> = {}) {
   const writes: { functionName: string; args: readonly unknown[]; gas?: bigint }[] = [];
   const chain: PlannerChain = {
     vault: VAULT,
@@ -33,10 +33,12 @@ function setup(firstWrite: () => Mined) {
     minReserveBps: async () => 4_000,
     floor: async () => 5_000,
     owners: async () => [OWNER],
+    chainEpoch: async () => 5,
     write: async (functionName, args, gas) => {
       writes.push({ functionName, args, gas });
       return writes.length === 1 ? firstWrite() : { hash: `0x0${writes.length}`, reverted: false };
     },
+    ...overrides,
   };
   const settler = new Settler({ chainEpoch: async () => 5, write: async () => ({ hash: "0x01", reverted: false }) });
   const gateway = new Gateway(
@@ -78,4 +80,32 @@ test("the scripted rejection mode mines one over-reserve and one below-floor win
   assert.equal(scripted.length, 2);
   assert.deepEqual(scripted[0].args, [5n, 39n, 61n, 5_000n]);
   assert.deepEqual(scripted[1].args, [5n, 40n, 60n, 4_999n]);
+});
+
+test("the next window opens early in the epoch once the chain has reached it, and compounding waits for mid-epoch", async () => {
+  let chainEpoch = 4;
+  const { writes, planner } = setup(() => ({ hash: "0x01", reverted: false }), {
+    now: () => 5 * 60 + 5,
+    chainEpoch: async () => chainEpoch,
+    usdcBalance: async () => 1n,
+  });
+  await planner.tick();
+  assert.deepEqual(writes.map((write) => write.args[0]), [5n]);
+  chainEpoch = 5;
+  await planner.tick();
+  assert.deepEqual(writes.map((write) => write.args[0]), [5n, 6n]);
+  assert.equal(writes.filter((write) => write.functionName === "compound").length, 0);
+});
+
+test("a next window refused as EpochTooFar is tried again on a later tick, so its epoch still gets a window", async () => {
+  const { writes, planner } = setup(
+    () => {
+      throw reverted("EpochTooFar");
+    },
+    { window: async (epoch) => ({ opened: epoch === 5, capacity: 100, reserve: 40, sellable: 60, sold: 0, floor: 5_000 }) },
+  );
+  await planner.tick();
+  await planner.tick();
+  assert.deepEqual(writes.map((write) => write.args[0]), [6n, 6n]);
+  assert.equal(planner.rejections.length, 0);
 });
