@@ -29,23 +29,27 @@ contract RolloverVaultAgentTest is VaultFixture {
     }
 }
 
-/// @notice Whatever the agent calls, in any order, the vault's CAP never decreases and the agent never ends up
-///         holding CAP or rCAP. New agent functions are covered automatically because the fuzzer calls every
-///         function of the vault.
+/// @notice Whatever the agent calls, in any order, the vault's CAP and USDC never decrease and the agent never
+///         ends up holding CAP, USDC or rCAP. New agent functions are covered automatically because the fuzzer
+///         calls every function of the vault.
 contract RolloverVaultAgentInvariantTest is VaultFixture {
     uint256 private constant DEPOSITED = 40 ether;
+    uint256 private constant REVENUE = 5e6;
 
     function setUp() public override {
         super.setUp();
         _deposit(ownerA, 10 ether);
         _deposit(ownerB, 30 ether);
+        usdc.mint(address(vault), REVENUE);
         targetContract(address(vault));
         targetSender(agent);
     }
 
     function invariant_AgentNeverMovesVaultAssets() public view {
         assertGe(cap.balanceOf(address(vault)), DEPOSITED);
+        assertGe(usdc.balanceOf(address(vault)), REVENUE);
         assertEq(cap.balanceOf(agent), 0);
+        assertEq(usdc.balanceOf(agent), 0);
         assertEq(vault.balanceOf(agent), 0);
         assertEq(vault.balanceOf(ownerA) + vault.balanceOf(ownerB), vault.totalSupply());
     }
