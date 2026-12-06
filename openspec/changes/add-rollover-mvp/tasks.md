@@ -47,11 +47,11 @@
 
 ## 8. Sell planning (sell-planning)
 
-- [ ] 8.1 Implement the P90 forecast with the new-owner rule, and verify the forecast scenarios with unit tests
-- [ ] 8.2 Implement the reserve proposal and the decaying price curve, and verify the reserve and price-near-reset scenarios with unit tests
+- [x] 8.1 Implement the P90 forecast with the new-owner rule, and verify the forecast scenarios with unit tests
+- [x] 8.2 Implement the reserve proposal and the decaying price curve, and verify the reserve and price-near-reset scenarios with unit tests
 - [ ] 8.3 Run the loop: open window N+1 at mid-epoch, retry once on `OverReserve` with the minimum reserve, compound each epoch, and verify that 5 live Sepolia epochs each have one `WindowOpened` and one `Compounded`
-- [ ] 8.4 Record per-epoch forecast vs actual, sell-through, owner misses and baseline expiry, and verify the record of a finished epoch through the metrics endpoint
-- [ ] 8.5 Add the scripted rejection mode that sends one over-reserve and one below-floor window with an explicit gas limit, and verify both reverts are mined and visible on the explorer
+- [x] 8.4 Record per-epoch forecast vs actual, sell-through, owner misses and baseline expiry, and verify the record of a finished epoch through the metrics endpoint
+- [x] 8.5 Add the scripted rejection mode that sends one over-reserve and one below-floor window with an explicit gas limit, and verify both reverts are mined and visible on the explorer
 
 ## 9. ENS discovery (seller-discovery)
 
