@@ -31,7 +31,8 @@ contract RolloverVaultAgentTest is VaultFixture {
 
 /// @notice Whatever the agent calls, in any order, the vault's CAP and USDC never decrease and the agent never
 ///         ends up holding CAP, USDC or rCAP. New agent functions are covered automatically because the fuzzer
-///         calls every function of the vault.
+///         calls every function of the vault. The fixture's pool manager has no code, so `compound` always
+///         reverts here; the fork tests cover the swap, which is the only path that spends vault USDC.
 contract RolloverVaultAgentInvariantTest is VaultFixture {
     uint256 private constant DEPOSITED = 40 ether;
     uint256 private constant REVENUE = 5e6;
