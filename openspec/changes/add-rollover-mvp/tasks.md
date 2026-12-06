@@ -49,7 +49,7 @@
 
 - [x] 8.1 Implement the P90 forecast with the new-owner rule, and verify the forecast scenarios with unit tests
 - [x] 8.2 Implement the reserve proposal and the decaying price curve, and verify the reserve and price-near-reset scenarios with unit tests
-- [ ] 8.3 Run the loop: open window N+1 at mid-epoch, retry once on `OverReserve` with the minimum reserve, compound each epoch, and verify that 5 live Sepolia epochs each have one `WindowOpened` and one `Compounded`
+- [x] 8.3 Run the loop: open window N+1 as soon as the chain reaches epoch N, retry once on `OverReserve` with the minimum reserve, compound each epoch, and verify that 5 live Sepolia epochs each have one `WindowOpened` and one `Compounded`
 - [x] 8.4 Record per-epoch forecast vs actual, sell-through, owner misses and baseline expiry, and verify the record of a finished epoch through the metrics endpoint
 - [x] 8.5 Add the scripted rejection mode that sends one over-reserve and one below-floor window with an explicit gas limit, and verify both reverts are mined and visible on the explorer
 
@@ -61,7 +61,7 @@
 
 ## 10. Buyer agents and owner simulators (buyer-agent)
 
-- [ ] 10.1 Implement a buyer agent that discovers the vault by ENS name, runs a summarization task with a real model call per document, and verify that 20 documents give 20 stored results
+- [x] 10.1 Implement a buyer agent that discovers the vault by ENS name, runs a summarization task with a real model call per document, and verify that 20 documents give 20 stored results
 - [x] 10.2 Add the price comparison against the list price and the agent maximum, plus the budget limit, and verify the cheaper, above-maximum and budget scenarios with unit tests
 - [x] 10.3 Add the end-of-run spend report, and verify it against the `SaleSettled` events of the run
 - [ ] 10.4 Add owner usage simulators with a repeating burst pattern, and verify that the forecast reserve follows the pattern over 10 epochs
@@ -75,7 +75,7 @@
 
 ## 12. Integration and submission
 
-- [ ] 12.1 Run the full system for 20 epochs with two owners and two buyers, and verify that utilization rises over the no-sale baseline, there are 0 owner misses, and the `rCAP` rate rises
+- [x] 12.1 Run the full system for 20 epochs with two owners and two buyers, and verify that utilization rises over the no-sale baseline, there are 0 owner misses, and the `rCAP` rate rises
 - [ ] 12.2 Write `FEEDBACK.md` from the team's real experience with the Uniswap v4 integration, and verify that it is committed and that the Uniswap feedback form is submitted
 - [ ] 12.3 Update the README with the live demo link, the contract addresses, the ENS names and the run instructions, and verify each instruction on a clean clone
 - [ ] 12.4 Record the 2 to 4 minute demo video (720p or higher, human voice), and verify that it shows one allowed sale, both rejections and the rising rate

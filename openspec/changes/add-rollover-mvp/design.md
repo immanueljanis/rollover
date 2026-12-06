@@ -147,7 +147,7 @@ Why this layout:
 
 | Risk | Mitigation |
 |---|---|
-| A 60 s epoch is only about 5 Sepolia blocks, so windows or settlements can land late | Open the next window at mid-epoch, accept settlement for the previous epoch, and keep the epoch length configurable (120 s fallback) |
+| A 60 s epoch is only about 5 Sepolia blocks, so windows or settlements can land late | Open the next window as soon as the chain reaches the current epoch (a mid-epoch window landed late under buyer load), accept settlement for the previous epoch, and keep the epoch length configurable (120 s fallback) |
 | Owner demand above the forecast causes owner misses | P90 forecast plus a policy minimum reserve; owner misses are counted and shown, not hidden |
 | Spot-based slippage can be sandwiched on mainnet | Acceptable on testnet; a TWAP or oracle check is future work and is stated in the README |
 | The Circle Sepolia USDC faucet limits buyer funds | Keep unit prices in thousandths of a USDC; seed the pool with small amounts |
