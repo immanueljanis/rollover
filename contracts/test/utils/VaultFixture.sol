@@ -7,6 +7,9 @@ import {RolloverVault} from "../../src/RolloverVault.sol";
 
 /// @notice Shared setup for vault tests: a CAP token, a vault, an admin and two capacity owners.
 abstract contract VaultFixture is Test {
+    uint64 internal constant EPOCH_LENGTH = 60;
+    uint256 internal constant UNITS_PER_TOKEN = 10;
+
     CapToken internal cap;
     RolloverVault internal vault;
 
@@ -16,7 +19,7 @@ abstract contract VaultFixture is Test {
 
     function setUp() public virtual {
         cap = new CapToken(admin);
-        vault = new RolloverVault(cap, admin);
+        vault = new RolloverVault(cap, admin, EPOCH_LENGTH, UNITS_PER_TOKEN);
     }
 
     /// @notice Mints `amount` CAP to `owner` and deposits all of it; returns the shares minted.
