@@ -67,6 +67,9 @@ contract RolloverVault is ERC4626, Ownable {
 
     uint16 private constant MAX_BPS = 10_000;
 
+    /// @dev The protocol fee can never exceed 10% of revenue (design D9).
+    uint16 private constant MAX_FEE_BPS = 1_000;
+
     /// @notice Timestamp at which epoch 0 starts (the deployment time).
     uint256 public immutable genesis;
 
@@ -94,7 +97,16 @@ contract RolloverVault is ERC4626, Ownable {
 
     mapping(uint256 epoch => Window) private windows;
 
+    /// @notice Share of each compound's USDC, in basis points, paid to the admin before the swap.
+    uint16 public feeBps;
+
+    /// @notice Most a compound may fill below the pool price at call time, in basis points. The 0.30% pool fee
+    ///         counts against it.
+    uint16 public maxSlippageBps = 100;
+
     event AgentSet(address indexed agent);
+    event FeeSet(uint16 feeBps);
+    event MaxSlippageSet(uint16 maxSlippageBps);
     event PolicyScheduled(uint256 indexed fromEpoch, uint16 minReserveBps, uint128 floorPerUnit);
     event WindowOpened(uint256 indexed epoch, uint256 capacity, uint256 reserve, uint256 sellable, uint256 startPrice);
     event SaleSettled(uint256 indexed epoch, address indexed buyer, uint256 units, uint256 amount);
@@ -111,6 +123,8 @@ contract RolloverVault is ERC4626, Ownable {
     error BelowFloor();
     error EpochNotStarted();
     error WindowSoldOut();
+    error FeeTooHigh();
+    error InvalidMaxSlippageBps();
 
     /// @param cap The capacity token the vault pools.
     /// @param usdc_ The token buyers pay in.
@@ -145,6 +159,21 @@ contract RolloverVault is ERC4626, Ownable {
     /// @notice Replaces the planning agent, for example after a key rotation.
     function setAgent(address agent_) external onlyOwner {
         _setAgent(agent_);
+    }
+
+    /// @notice Sets the protocol fee, at most 10% of revenue. The fee is taken only from USDC revenue, never
+    ///         from deposited CAP.
+    function setFeeBps(uint16 feeBps_) external onlyOwner {
+        if (feeBps_ > MAX_FEE_BPS) revert FeeTooHigh();
+        feeBps = feeBps_;
+        emit FeeSet(feeBps_);
+    }
+
+    /// @notice Sets how far below the pool price a compound may fill.
+    function setMaxSlippageBps(uint16 maxSlippageBps_) external onlyOwner {
+        if (maxSlippageBps_ > MAX_BPS) revert InvalidMaxSlippageBps();
+        maxSlippageBps = maxSlippageBps_;
+        emit MaxSlippageSet(maxSlippageBps_);
     }
 
     /// @notice Schedules `policy` from the first later epoch without an open window, so no open window ever
