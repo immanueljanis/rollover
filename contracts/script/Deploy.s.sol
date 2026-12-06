@@ -18,8 +18,8 @@ import {IUSDC} from "../src/interfaces/IUSDC.sol";
 /// @notice Deploys Rollover on Sepolia: CAP, the vault with its policy, fee and agent, the CAP/USDC v4 pool at
 ///         1 CAP = 1 USDC, and the team's seed liquidity in a narrow range around that price.
 /// @dev Run from `contracts/` with the env from `.env.example`:
-///      `forge script script/Deploy.s.sol --rpc-url sepolia --account <keystore> --sender <address> --broadcast --verify`
-///      The deployer (`--sender`) becomes the admin. It needs Sepolia ETH and `POOL_USDC` of USDC (6 decimals).
+///      `forge script script/Deploy.s.sol --rpc-url sepolia --private-key $DEPLOYER_PRIVATE_KEY --broadcast --verify`
+///      The signer becomes the admin. It needs Sepolia ETH and `POOL_USDC` of USDC (6 decimals).
 contract Deploy is Script {
     /// @notice Settings read from the environment.
     struct Config {
