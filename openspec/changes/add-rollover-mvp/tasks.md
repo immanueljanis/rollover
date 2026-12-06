@@ -16,9 +16,9 @@
 
 ## 3. Sell windows and settlement (sale-windows)
 
-- [ ] 3.1 Implement `openWindow` with `WindowExists`, `EpochClosed`, `OverReserve` and `BelowFloor` and a capacity snapshot, and make a policy change skip epochs whose window is already open. Verify each revert, the `WindowOpened` event, the snapshot scenario (deposit after the window opens) and the policy-after-open scenario with tests
-- [ ] 3.2 Implement `settleSales` through `receiveWithAuthorization` with an EIP-3009 mock token in tests, and verify the sale, sold-out, wrong-recipient and below-floor scenarios
-- [ ] 3.3 Make the batch all-or-nothing and accept the just-ended epoch, and verify with a test in which a batch containing one bad sale leaves the sold count unchanged
+- [x] 3.1 Implement `openWindow` with `WindowExists`, `EpochClosed`, `OverReserve` and `BelowFloor` and a capacity snapshot, and make a policy change skip epochs whose window is already open. Verify each revert, the `WindowOpened` event, the snapshot scenario (deposit after the window opens) and the policy-after-open scenario with tests
+- [x] 3.2 Implement `settleSales` through `receiveWithAuthorization` with an EIP-3009 mock token in tests, and verify the sale, sold-out, wrong-recipient and below-floor scenarios
+- [x] 3.3 Make the batch all-or-nothing and accept the just-ended epoch, and verify with a test in which a batch containing one bad sale leaves the sold count unchanged
 
 ## 4. Compounding (revenue-compounding)
 
