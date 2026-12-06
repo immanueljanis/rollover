@@ -7,6 +7,7 @@ evm_version = "cancun"
 remappings = [
   "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
   "forge-std/=lib/forge-std/src/",
+  "@uniswap/v4-core/=lib/v4-core/",
 ]
 
 [rpc_endpoints]
