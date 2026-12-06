@@ -28,8 +28,8 @@
 
 ## 5. Deployment
 
-- [ ] 5.1 Write a deploy script for `CAP`, pool initialization with liquidity, and the vault with policy, fee, agent and pool key, and verify that it runs against Sepolia and that the contracts show on the explorer
-- [ ] 5.2 Record the deployed addresses in the README contracts table, and verify each link opens the right contract
+- [x] 5.1 Write a deploy script for `CAP`, pool initialization with liquidity, and the vault with policy, fee, agent and pool key, and verify that it runs against Sepolia and that the contracts show on the explorer
+- [x] 5.2 Record the deployed addresses in the README contracts table, and verify each link opens the right contract
 
 ## 6. Mock capacity provider (capacity-gateway)
 
