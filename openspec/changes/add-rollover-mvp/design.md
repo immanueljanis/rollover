@@ -109,7 +109,7 @@ Each deployable unit owns its config and its `.env.example`. No root `.env` is s
 
 | Unit | Env holds | Reads from chain |
 |---|---|---|
-| `contracts/` | `RPC_URL`, `ETHERSCAN_API_KEY`, and deploy parameters (agent address, epoch length, units per token, minimum reserve, floor, fee). The deployer signs with a Foundry keystore account (`--account`), never a raw key in `.env`. | Nothing |
+| `contracts/` | `RPC_URL`, `ETHERSCAN_API_KEY`, and deploy parameters (agent address, epoch length, units per token, minimum reserve, floor, fee). `DEPLOYER_PRIVATE_KEY` for a throwaway Sepolia deployer, kept in the gitignored `.env`; a Foundry keystore account (`--account`) also works. | Nothing |
 | `server/` | `RPC_URL`, `AGENT_PRIVATE_KEY`, `VAULT` (ENS name or address), upstream model settings, list price, `PORT` | USDC, `CAP`, PoolManager, epoch length and units per token, all from the vault |
 | `sim/` | `RPC_URL`, `VAULT`, `SIM_MNEMONIC` | Everything else, through ENS and the vault |
 | `web/` | `NEXT_PUBLIC_RPC_URL`, `NEXT_PUBLIC_VAULT` | Gateway URL from the ENS `url` record; the rest from the vault |
