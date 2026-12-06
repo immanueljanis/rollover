@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {CapToken} from "../../src/CapToken.sol";
 import {RolloverVault} from "../../src/RolloverVault.sol";
 import {MockUSDC} from "../mocks/MockUSDC.sol";
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 
 /// @notice Shared setup for vault tests: a CAP token, a vault, an admin, the planning agent and two capacity owners.
 abstract contract VaultFixture is Test {
@@ -21,6 +22,7 @@ abstract contract VaultFixture is Test {
     address internal agent = makeAddr("agent");
     address internal ownerA = makeAddr("ownerA");
     address internal ownerB = makeAddr("ownerB");
+    IPoolManager internal poolManager = IPoolManager(makeAddr("poolManager"));
     address internal buyer;
     uint256 internal buyerKey;
 
@@ -38,7 +40,7 @@ abstract contract VaultFixture is Test {
     ///         settings.
     function _newVault(uint64 epochLength, uint256 unitsPerToken) internal returns (RolloverVault) {
         return new RolloverVault(
-            cap, usdc, admin, agent, epochLength, unitsPerToken, _policy(MIN_RESERVE_BPS, FLOOR_PER_UNIT)
+            cap, usdc, poolManager, admin, agent, epochLength, unitsPerToken, _policy(MIN_RESERVE_BPS, FLOOR_PER_UNIT)
         );
     }
 

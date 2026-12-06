@@ -6,13 +6,23 @@ import {ERC4626} from "@openzeppelin/contracts/token/ERC20/extensions/ERC4626.so
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
+import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
+import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {IUSDC} from "./interfaces/IUSDC.sol";
 
 /// @title RolloverVault
 /// @notice Pools a perishable capacity token (CAP) and mints rCAP shares. Sales revenue is compounded into
 ///         more CAP, so the CAP behind each share rises over time, the way a liquid staking token's rate does.
 /// @dev Redemption is plain ERC-4626: a share holder can exit at any time without any other role's approval.
-contract RolloverVault is ERC4626, Ownable {
+contract RolloverVault is ERC4626, Ownable, IUnlockCallback {
     /// @notice The owners' selling rules for an epoch.
     /// @param minReserveBps Share of epoch capacity, in basis points, that can never be sold.
     /// @param floorPerUnit Lowest price per capacity unit, in USDC base units (6 decimals).
@@ -70,6 +80,14 @@ contract RolloverVault is ERC4626, Ownable {
     /// @dev The protocol fee can never exceed 10% of revenue (design D9).
     uint16 private constant MAX_FEE_BPS = 1_000;
 
+    /// @notice LP fee of the CAP/USDC pool: 0.30% (design D8).
+    uint24 public constant POOL_FEE = 3_000;
+
+    /// @notice Tick spacing of the CAP/USDC pool, the standard one for a 0.30% fee.
+    int24 public constant POOL_TICK_SPACING = 60;
+
+    uint256 private constant Q96 = 2 ** 96;
+
     /// @notice Timestamp at which epoch 0 starts (the deployment time).
     uint256 public immutable genesis;
 
@@ -84,6 +102,12 @@ contract RolloverVault is ERC4626, Ownable {
 
     /// @notice The token buyers pay in. Revenue stays in the vault until it is compounded into CAP.
     IUSDC public immutable usdc;
+
+    /// @notice The Uniswap v4 PoolManager that holds the CAP/USDC pool.
+    IPoolManager public immutable poolManager;
+
+    /// @dev v4 orders a pool's two currencies by address; this records which side USDC is on.
+    bool private immutable usdcIsCurrency0;
 
     /// @notice The planning agent. It may only open windows, settle sales and compound; no function lets it
     ///         move vault assets anywhere else (design D9).
@@ -107,6 +131,7 @@ contract RolloverVault is ERC4626, Ownable {
     event AgentSet(address indexed agent);
     event FeeSet(uint16 feeBps);
     event MaxSlippageSet(uint16 maxSlippageBps);
+    event Compounded(uint256 revenue, uint256 fee, uint256 usdcIn, uint256 capOut);
     event PolicyScheduled(uint256 indexed fromEpoch, uint16 minReserveBps, uint128 floorPerUnit);
     event WindowOpened(uint256 indexed epoch, uint256 capacity, uint256 reserve, uint256 sellable, uint256 startPrice);
     event SaleSettled(uint256 indexed epoch, address indexed buyer, uint256 units, uint256 amount);
@@ -125,9 +150,13 @@ contract RolloverVault is ERC4626, Ownable {
     error WindowSoldOut();
     error FeeTooHigh();
     error InvalidMaxSlippageBps();
+    error NothingToCompound();
+    error NotPoolManager();
+    error SlippageExceeded();
 
     /// @param cap The capacity token the vault pools.
     /// @param usdc_ The token buyers pay in.
+    /// @param poolManager_ The Uniswap v4 PoolManager of the CAP/USDC pool.
     /// @param admin The policy admin.
     /// @param agent_ The planning agent.
     /// @param epochLength_ Seconds per epoch.
@@ -136,17 +165,22 @@ contract RolloverVault is ERC4626, Ownable {
     constructor(
         IERC20Metadata cap,
         IUSDC usdc_,
+        IPoolManager poolManager_,
         address admin,
         address agent_,
         uint64 epochLength_,
         uint256 unitsPerToken_,
         Policy memory policy
     ) ERC20("Rollover CAP", "rCAP") ERC4626(cap) Ownable(admin) {
-        if (address(usdc_) == address(0)) revert ZeroAddress();
+        if (address(usdc_) == address(0) || address(poolManager_) == address(0)) {
+            revert ZeroAddress();
+        }
         if (epochLength_ == 0) revert InvalidEpochLength();
         if (unitsPerToken_ == 0) revert InvalidUnitsPerToken();
         _checkPolicy(policy);
         usdc = usdc_;
+        poolManager = poolManager_;
+        usdcIsCurrency0 = address(usdc_) < address(cap);
         genesis = block.timestamp;
         epochLength = epochLength_;
         unitsPerToken = unitsPerToken_;
@@ -240,6 +274,70 @@ contract RolloverVault is ERC4626, Ownable {
         }
     }
 
+    /// @notice Swaps the vault's USDC revenue, minus the protocol fee, into CAP through the v4 pool. The CAP
+    ///         stays in the vault, so every share is backed by more CAP.
+    /// @dev The fee goes to the admin before the swap. If the swap fails, the fee transfer reverts with it.
+    ///      The event comes after the PoolManager call because only the swap knows `capOut`; the PoolManager
+    ///      and USDC are fixed at deployment and do not call back into `compound`.
+    ///      forge-lint: disable-next-item(reentrancy-events)
+    /// @param minCapOut The least CAP the caller accepts.
+    /// @return capOut CAP received.
+    function compound(uint256 minCapOut) external returns (uint256 capOut) {
+        _checkAgent();
+        uint256 revenue = usdc.balanceOf(address(this));
+        if (revenue == 0) revert NothingToCompound();
+        uint256 fee = revenue * feeBps / MAX_BPS;
+        if (fee != 0) SafeERC20.safeTransfer(usdc, owner(), fee);
+        uint256 usdcIn;
+        (usdcIn, capOut) = abi.decode(poolManager.unlock(abi.encode(revenue - fee, minCapOut)), (uint256, uint256));
+        emit Compounded(revenue, fee, usdcIn, capOut);
+    }
+
+    /// @notice Runs the compound swap inside the PoolManager lock: swap exact USDC in, check slippage, pay the
+    ///         USDC and take the CAP.
+    /// @dev Only the PoolManager may call this. It calls back only the address that called `unlock`, so the
+    ///      swap can run only from `compound`. A thin pool can fill part of the input; the slippage check uses
+    ///      the USDC actually paid.
+    function unlockCallback(bytes calldata data) external returns (bytes memory) {
+        if (msg.sender != address(poolManager)) revert NotPoolManager();
+        (uint256 usdcIn, uint256 minCapOut) = abi.decode(data, (uint256, uint256));
+        PoolKey memory key = poolKey();
+        (uint160 sqrtPriceX96,,,) = StateLibrary.getSlot0(poolManager, key.toId());
+
+        BalanceDelta delta = poolManager.swap(
+            key,
+            IPoolManager.SwapParams({
+                zeroForOne: usdcIsCurrency0,
+                amountSpecified: -SafeCast.toInt256(usdcIn),
+                sqrtPriceLimitX96: usdcIsCurrency0 ? TickMath.MIN_SQRT_PRICE + 1 : TickMath.MAX_SQRT_PRICE - 1
+            }),
+            ""
+        );
+        (int128 usdcDelta, int128 capDelta) =
+            usdcIsCurrency0 ? (delta.amount0(), delta.amount1()) : (delta.amount1(), delta.amount0());
+        uint256 usdcPaid = SafeCast.toUint256(-int256(usdcDelta));
+        uint256 capOut = SafeCast.toUint256(int256(capDelta));
+        if (capOut < minCapOut || capOut < _minOutAtSpot(usdcPaid, sqrtPriceX96)) revert SlippageExceeded();
+
+        poolManager.sync(Currency.wrap(address(usdc)));
+        SafeERC20.safeTransfer(usdc, address(poolManager), usdcPaid);
+        uint256 settled = poolManager.settle();
+        poolManager.take(Currency.wrap(asset()), address(this), capOut);
+        return abi.encode(settled, capOut);
+    }
+
+    /// @notice The CAP/USDC pool the vault compounds through: 0.30% fee, no hook.
+    function poolKey() public view returns (PoolKey memory) {
+        (address currency0, address currency1) = usdcIsCurrency0 ? (address(usdc), asset()) : (asset(), address(usdc));
+        return PoolKey({
+            currency0: Currency.wrap(currency0),
+            currency1: Currency.wrap(currency1),
+            fee: POOL_FEE,
+            tickSpacing: POOL_TICK_SPACING,
+            hooks: IHooks(address(0))
+        });
+    }
+
     /// @notice The sell window of `epoch`; `opened` is false when the agent has not opened one.
     function windowOf(uint256 epoch) external view returns (Window memory) {
         return windows[epoch];
@@ -303,6 +401,16 @@ contract RolloverVault is ERC4626, Ownable {
             sale.r,
             sale.s
         );
+    }
+
+    /// @dev CAP that `usdcIn` buys at the spot price, less `maxSlippageBps`. `sqrtPriceX96` is
+    ///      sqrt(currency1 per currency0) * 2^96, so USDC as currency0 multiplies by the price and USDC as
+    ///      currency1 divides by it.
+    function _minOutAtSpot(uint256 usdcIn, uint160 sqrtPriceX96) private view returns (uint256) {
+        uint256 spotOut = usdcIsCurrency0
+            ? Math.mulDiv(Math.mulDiv(usdcIn, sqrtPriceX96, Q96), sqrtPriceX96, Q96)
+            : Math.mulDiv(Math.mulDiv(usdcIn, Q96, sqrtPriceX96), Q96, sqrtPriceX96);
+        return spotOut * (MAX_BPS - maxSlippageBps) / MAX_BPS;
     }
 
     /// @dev Windows, settlement and compounding are the agent's only powers (design D9).
