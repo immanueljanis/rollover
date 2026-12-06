@@ -18,8 +18,13 @@ import {IUSDC} from "../src/interfaces/IUSDC.sol";
 /// @notice Deploys Rollover on Sepolia: CAP, the vault with its policy, fee and agent, the CAP/USDC v4 pool at
 ///         1 CAP = 1 USDC, and the team's seed liquidity in a narrow range around that price.
 /// @dev Run from `contracts/` with the env from `.env.example`:
-///      `forge script script/Deploy.s.sol --rpc-url sepolia --private-key $DEPLOYER_PRIVATE_KEY --broadcast --verify`
+///      `forge script script/Deploy.s.sol --rpc-url sepolia --private-key $DEPLOYER_PRIVATE_KEY --broadcast --slow
+///      --skip-simulation --verify`
 ///      The signer becomes the admin. It needs Sepolia ETH and `POOL_USDC` of USDC (6 decimals).
+///      `--skip-simulation` makes forge take each gas limit from the node. Sepolia now charges far more gas to create
+///      state than the local `cancun` simulation does: CAP took 7.3M gas and the vault 33.9M, about 6 times the local
+///      figure, so a locally simulated limit runs out of gas. `--slow` sends each transaction after the previous one
+///      is mined, so every estimate sees the contracts deployed before it.
 contract Deploy is Script {
     /// @notice Settings read from the environment.
     struct Config {
