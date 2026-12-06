@@ -1,0 +1,48 @@
+/// SPDX-License-Identifier: MIT
+pragma solidity 0.8.26;
+
+import {Test} from "forge-std/Test.sol";
+import {CapToken} from "../../src/CapToken.sol";
+import {RolloverVault} from "../../src/RolloverVault.sol";
+
+/// @notice Shared setup for vault tests: a CAP token, a vault, an admin and two capacity owners.
+abstract contract VaultFixture is Test {
+    CapToken internal cap;
+    RolloverVault internal vault;
+
+    address internal admin = makeAddr("admin");
+    address internal ownerA = makeAddr("ownerA");
+    address internal ownerB = makeAddr("ownerB");
+
+    function setUp() public virtual {
+        cap = new CapToken(admin);
+        vault = new RolloverVault(cap, admin);
+    }
+
+    /// @notice Mints `amount` CAP to `owner` and deposits all of it; returns the shares minted.
+    function _deposit(address owner, uint256 amount) internal returns (uint256 shares) {
+        vm.prank(admin);
+        cap.mint(owner, amount);
+        vm.startPrank(owner);
+        assertTrue(cap.approve(address(vault), amount));
+        shares = vault.deposit(amount, owner);
+        vm.stopPrank();
+    }
+
+    /// @notice Redeems `shares` owned by `owner`, sent by `caller`, paying CAP to `caller`.
+    function _redeemAs(address caller, uint256 shares, address owner) internal returns (uint256 assets) {
+        vm.prank(caller);
+        assets = vault.redeem(shares, caller, owner);
+    }
+
+    /// @notice Sends CAP straight to the vault, which is how compounding raises the exchange rate.
+    function _addCapToVault(uint256 amount) internal {
+        vm.prank(admin);
+        cap.mint(address(vault), amount);
+    }
+
+    /// @notice One whole rCAP share in base units.
+    function _oneShare() internal view returns (uint256) {
+        return 10 ** vault.decimals();
+    }
+}
