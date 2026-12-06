@@ -44,5 +44,3 @@ next-env.d.ts
 AGENTS.md
 !.env.example
 
-# third-party reference assets (paid template) - local only
-/public/ref-assets/
