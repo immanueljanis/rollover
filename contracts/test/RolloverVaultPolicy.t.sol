@@ -1,6 +1,7 @@
 /// SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
+import {Vm} from "forge-std/Vm.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {RolloverVault} from "../src/RolloverVault.sol";
 import {VaultFixture} from "./utils/VaultFixture.sol";
@@ -15,10 +16,14 @@ contract RolloverVaultPolicyTest is VaultFixture {
     function test_ChangeAppliesFromNextEpoch() public {
         _warpToEpoch(5);
 
-        vm.expectEmit(address(vault));
-        emit RolloverVault.PolicyScheduled(6, 6_000, 7_000);
+        vm.recordLogs();
         _setPolicyAsAdmin(6_000, 7_000);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
 
+        assertEq(logs.length, 1);
+        assertEq(logs[0].topics[0], RolloverVault.PolicyScheduled.selector);
+        assertEq(uint256(logs[0].topics[1]), 6);
+        assertEq(logs[0].data, abi.encode(uint16(6_000), uint128(7_000)));
         _assertPolicy(vault.policyAt(5), MIN_RESERVE_BPS, FLOOR_PER_UNIT);
         _assertPolicy(vault.policyAt(6), 6_000, 7_000);
     }
