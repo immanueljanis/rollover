@@ -34,7 +34,7 @@
 ## 6. Mock capacity provider (capacity-gateway)
 
 - [x] 6.1 Implement per-epoch quotas from `CAP` balances with in-memory counters and reset, and verify the quota and expiry scenarios with unit tests
-- [ ] 6.2 Proxy OpenAI-compatible chat completions to the configured upstream with `max_tokens` capped, return 429 with the seconds until reset when the quota is empty, and verify with a `curl` against the running server
+- [x] 6.2 Proxy OpenAI-compatible chat completions to the configured upstream with `max_tokens` capped, return 429 with the seconds until reset when the quota is empty, and verify with a `curl` against the running server
 - [x] 6.3 Expose the list price and epoch length, and verify the pricing response with a `curl`
 
 ## 7. Sales gateway (capacity-sales)
