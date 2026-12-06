@@ -47,6 +47,36 @@ contract RolloverVaultPolicyTest is VaultFixture {
         _assertPolicy(vault.policyAt(6), 5_000, 5_500);
     }
 
+    function test_ChangeAfterNextWindowOpenedSkipsThatEpoch() public {
+        _warpToEpoch(5);
+        _openWindow(6, 0, 0, FLOOR_PER_UNIT);
+
+        vm.recordLogs();
+        _setPolicyAsAdmin(6_000, 7_000);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        assertEq(uint256(logs[0].topics[1]), 7);
+        _assertPolicy(vault.policyAt(6), MIN_RESERVE_BPS, FLOOR_PER_UNIT);
+        _assertPolicy(vault.windowOf(6).policy, MIN_RESERVE_BPS, FLOOR_PER_UNIT);
+        _assertPolicy(vault.policyAt(7), 6_000, 7_000);
+    }
+
+    /// @dev The window for epoch 6 opened under the first change. A second change replaces the schedule, but
+    ///      epoch 6 must keep the rules its window opened with.
+    function test_OpenWindowKeepsThePolicyItOpenedWith() public {
+        _warpToEpoch(5);
+        _setPolicyAsAdmin(6_000, 7_000);
+        _openWindow(6, 0, 0, 7_000);
+        _setPolicyAsAdmin(8_000, 9_000);
+
+        _assertPolicy(vault.policyAt(5), MIN_RESERVE_BPS, FLOOR_PER_UNIT);
+        _assertPolicy(vault.policyAt(6), 6_000, 7_000);
+        _assertPolicy(vault.policyAt(7), 8_000, 9_000);
+
+        _warpToEpoch(6);
+        _assertPolicy(vault.policyAt(6), 6_000, 7_000);
+    }
+
     function test_RevertWhen_NonAdminSetsPolicy() public {
         vm.prank(ownerA);
         vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, ownerA));
