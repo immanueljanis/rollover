@@ -21,11 +21,17 @@ abstract contract VaultFixture is Test {
     address internal agent = makeAddr("agent");
     address internal ownerA = makeAddr("ownerA");
     address internal ownerB = makeAddr("ownerB");
+    address internal buyer;
+    uint256 internal buyerKey;
+
+    uint256 internal constant BUYER_USDC = 1_000e6;
 
     function setUp() public virtual {
         cap = new CapToken(admin);
         usdc = new MockUSDC();
         vault = _newVault(EPOCH_LENGTH, UNITS_PER_TOKEN);
+        (buyer, buyerKey) = makeAddrAndKey("buyer");
+        usdc.mint(buyer, BUYER_USDC);
     }
 
     /// @notice Deploys a vault with the fixture's tokens, admin, agent and policy; tests vary only the clock
@@ -69,9 +75,67 @@ abstract contract VaultFixture is Test {
         vault.openWindow(epoch, reserve, sellable, startPrice);
     }
 
+    /// @notice A sale of `units` for `amount` USDC whose authorization pays the vault.
+    function _sale(uint256 epoch, uint256 units, uint256 amount) internal view returns (RolloverVault.Sale memory) {
+        return _saleTo(address(vault), epoch, units, amount);
+    }
+
+    /// @notice A sale whose authorization the buyer signed to pay `payee`. It signs the way a USDC client does:
+    ///         EIP-712 over the token's name, version, chain and address, with a fresh nonce per sale.
+    function _saleTo(address payee, uint256 epoch, uint256 units, uint256 amount)
+        internal
+        view
+        returns (RolloverVault.Sale memory sale)
+    {
+        sale.epoch = epoch;
+        sale.buyer = buyer;
+        sale.units = units;
+        sale.amount = amount;
+        sale.validBefore = block.timestamp + 1 hours;
+        sale.nonce = bytes32(vm.randomUint());
+        bytes32 structHash = keccak256(
+            abi.encode(
+                usdc.RECEIVE_WITH_AUTHORIZATION_TYPEHASH(),
+                buyer,
+                payee,
+                amount,
+                sale.validAfter,
+                sale.validBefore,
+                sale.nonce
+            )
+        );
+        (sale.v, sale.r, sale.s) =
+            vm.sign(buyerKey, keccak256(abi.encodePacked("\x19\x01", _usdcDomainSeparator(), structHash)));
+    }
+
+    /// @notice Wraps one sale in a batch.
+    function _batch(RolloverVault.Sale memory sale) internal pure returns (RolloverVault.Sale[] memory sales) {
+        sales = new RolloverVault.Sale[](1);
+        sales[0] = sale;
+    }
+
+    /// @notice Settles `sales` as the agent.
+    function _settle(RolloverVault.Sale[] memory sales) internal {
+        vm.prank(agent);
+        vault.settleSales(sales);
+    }
+
     /// @notice Moves the clock to the first second of `epoch`.
     function _warpToEpoch(uint256 epoch) internal {
         vm.warp(vault.epochStart(epoch));
+    }
+
+    /// @dev Built from the domain fields, not read from the token, so a domain mismatch fails the tests.
+    function _usdcDomainSeparator() private view returns (bytes32) {
+        return keccak256(
+            abi.encode(
+                keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+                keccak256("USDC"),
+                keccak256("2"),
+                block.chainid,
+                address(usdc)
+            )
+        );
     }
 
     /// @notice One whole rCAP share in base units.
