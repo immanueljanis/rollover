@@ -6,6 +6,7 @@ import {ERC4626} from "@openzeppelin/contracts/token/ERC20/extensions/ERC4626.so
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {IUSDC} from "./interfaces/IUSDC.sol";
 
 /// @title RolloverVault
 /// @notice Pools a perishable capacity token (CAP) and mints rCAP shares. Sales revenue is compounded into
@@ -38,6 +39,28 @@ contract RolloverVault is ERC4626, Ownable {
         bool opened;
     }
 
+    /// @notice One buyer payment for capacity already served, with the buyer's EIP-3009 authorization to pay
+    ///         the vault.
+    /// @param epoch The epoch whose window the units count against.
+    /// @param buyer The payer, who signed the authorization.
+    /// @param units Capacity units served.
+    /// @param amount USDC base units paid.
+    /// @param validAfter Authorization start, as signed.
+    /// @param validBefore Authorization end, as signed.
+    /// @param nonce Authorization nonce, as signed.
+    struct Sale {
+        uint256 epoch;
+        address buyer;
+        uint256 units;
+        uint256 amount;
+        uint256 validAfter;
+        uint256 validBefore;
+        bytes32 nonce;
+        uint8 v;
+        bytes32 r;
+        bytes32 s;
+    }
+
     /// @dev Shares carry 6 extra decimals so the first-depositor inflation attack costs 10^6 times
     ///      what it can steal (design D2).
     uint8 private constant DECIMALS_OFFSET = 6;
@@ -56,6 +79,9 @@ contract RolloverVault is ERC4626, Ownable {
     /// @dev 10 ** CAP decimals, so `capacity` works in whole tokens.
     uint256 private immutable capUnit;
 
+    /// @notice The token buyers pay in. Revenue stays in the vault until it is compounded into CAP.
+    IUSDC public immutable usdc;
+
     /// @notice The planning agent. It may only open windows, settle sales and compound; no function lets it
     ///         move vault assets anywhere else (design D9).
     address public agent;
@@ -71,6 +97,7 @@ contract RolloverVault is ERC4626, Ownable {
     event AgentSet(address indexed agent);
     event PolicyScheduled(uint256 indexed fromEpoch, uint16 minReserveBps, uint128 floorPerUnit);
     event WindowOpened(uint256 indexed epoch, uint256 capacity, uint256 reserve, uint256 sellable, uint256 startPrice);
+    event SaleSettled(uint256 indexed epoch, address indexed buyer, uint256 units, uint256 amount);
 
     error ZeroAddress();
     error InvalidEpochLength();
@@ -82,8 +109,11 @@ contract RolloverVault is ERC4626, Ownable {
     error EpochTooFar();
     error OverReserve();
     error BelowFloor();
+    error EpochNotStarted();
+    error WindowSoldOut();
 
     /// @param cap The capacity token the vault pools.
+    /// @param usdc_ The token buyers pay in.
     /// @param admin The policy admin.
     /// @param agent_ The planning agent.
     /// @param epochLength_ Seconds per epoch.
@@ -91,15 +121,18 @@ contract RolloverVault is ERC4626, Ownable {
     /// @param policy The selling rules from epoch 0.
     constructor(
         IERC20Metadata cap,
+        IUSDC usdc_,
         address admin,
         address agent_,
         uint64 epochLength_,
         uint256 unitsPerToken_,
         Policy memory policy
     ) ERC20("Rollover CAP", "rCAP") ERC4626(cap) Ownable(admin) {
+        if (address(usdc_) == address(0)) revert ZeroAddress();
         if (epochLength_ == 0) revert InvalidEpochLength();
         if (unitsPerToken_ == 0) revert InvalidUnitsPerToken();
         _checkPolicy(policy);
+        usdc = usdc_;
         genesis = block.timestamp;
         epochLength = epochLength_;
         unitsPerToken = unitsPerToken_;
@@ -165,6 +198,19 @@ contract RolloverVault is ERC4626, Ownable {
         emit WindowOpened(epoch, epochCapacity, reserve, sellable, startPrice);
     }
 
+    /// @notice Settles a batch of sales into the vault. Each sale pulls the buyer's USDC through
+    ///         `receiveWithAuthorization`, which only the payee may call, so every payment passes these checks.
+    /// @dev Sales are checked in order and the batch is all-or-nothing: one failing sale reverts every sale.
+    ///      A sale may name the current epoch or the one that just ended, so a batch sent right after an epoch
+    ///      boundary still counts against the right window (design D4).
+    function settleSales(Sale[] calldata sales) external {
+        _checkAgent();
+        uint256 current = currentEpoch();
+        for (uint256 i = 0; i < sales.length; ++i) {
+            _settle(sales[i], current);
+        }
+    }
+
     /// @notice The sell window of `epoch`; `opened` is false when the agent has not opened one.
     function windowOf(uint256 epoch) external view returns (Window memory) {
         return windows[epoch];
@@ -201,6 +247,25 @@ contract RolloverVault is ERC4626, Ownable {
         if (agent_ == address(0)) revert ZeroAddress();
         agent = agent_;
         emit AgentSet(agent_);
+    }
+
+    /// @dev An epoch without a window has nothing sellable, so its sales fail as sold out. The floor check
+    ///      multiplies instead of dividing, so it never rounds in the buyer's favor. The loop lints are off on
+    ///      purpose: a batch must revert as a whole, and the call goes to the immutable USDC token, which does
+    ///      not call back.
+    ///      forge-lint: disable-next-item(calls-loop,require-revert-in-loop,reentrancy-events)
+    function _settle(Sale calldata sale, uint256 current) private {
+        if (sale.epoch > current) revert EpochNotStarted();
+        if (sale.epoch + 1 < current) revert EpochClosed();
+        Window storage window = windows[sale.epoch];
+        uint256 sold = window.sold + sale.units;
+        if (sold > window.sellable) revert WindowSoldOut();
+        if (sale.amount < sale.units * window.policy.floorPerUnit) revert BelowFloor();
+        window.sold = sold;
+        emit SaleSettled(sale.epoch, sale.buyer, sale.units, sale.amount);
+        usdc.receiveWithAuthorization(
+            sale.buyer, address(this), sale.amount, sale.validAfter, sale.validBefore, sale.nonce, sale.v, sale.r, sale.s
+        );
     }
 
     /// @dev Windows, settlement and compounding are the agent's only powers (design D9).
