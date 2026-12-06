@@ -93,6 +93,37 @@ abstract contract RolloverVaultCompoundForkTest is Test {
         assertEq(last.data, abi.encode(uint256(2_800_000), uint256(280_000), uint256(2_520_000), capOut));
     }
 
+    /// @dev 30 USDC into about 1,000 USDC of liquidity fills about 3% below the pool price, over the 1% limit.
+    function test_RevertWhen_SlippageExceedsMax() public {
+        deal(address(USDC), address(vault), 30e6);
+
+        vm.expectRevert(RolloverVault.SlippageExceeded.selector);
+        _compound(0);
+
+        assertEq(USDC.balanceOf(address(vault)), 30e6);
+        assertEq(vault.totalAssets(), DEPOSIT);
+    }
+
+    function test_WiderSlippageLimitAllowsTheSameSwap() public {
+        deal(address(USDC), address(vault), 30e6);
+        vm.prank(admin);
+        vault.setMaxSlippageBps(500);
+
+        uint256 capOut = _compound(0);
+
+        assertGt(capOut, 28.5 ether);
+        assertEq(USDC.balanceOf(address(vault)), 0);
+    }
+
+    function test_RevertWhen_BelowCallerMinimum() public {
+        deal(address(USDC), address(vault), 2_800_000);
+
+        vm.expectRevert(RolloverVault.SlippageExceeded.selector);
+        _compound(2.8 ether);
+
+        assertEq(USDC.balanceOf(address(vault)), 2_800_000);
+    }
+
     /// @notice Deploys CAP; the concrete contract decides whether it sorts above or below USDC.
     function _deployCap() internal virtual returns (CapToken);
 
