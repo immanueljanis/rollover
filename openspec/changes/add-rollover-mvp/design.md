@@ -63,7 +63,7 @@ Each module keeps its own boundary. One process means one deploy and no network 
 
 ### D6. Mock provider over an OpenAI-compatible upstream
 - At each epoch start, the provider reads holder `CAP` balances with viem and computes quotas.
-- It forwards requests to an OpenAI-compatible upstream. The upstream is set by env: a small open model, hosted or local. The demo uses Groq (`llama-3.1-8b-instant`) because its free tier needs no spend; the choice changes cost only, not behavior.
+- It forwards requests to an OpenAI-compatible upstream. The upstream is set by env: a small open model, hosted or local. The demo uses Groq (`qwen/qwen3.8-27b`) because its free tier needs no spend; the choice changes cost only, not behavior. Groq retired `llama-3.1-8b-instant` for new keys, and Qwen used the fewest tokens per summary (about 100) of the models measured, which matters under the 8,000 tokens-per-minute free limit.
 - One unit is one completion with `max_tokens` capped.
 - Quotas live in memory and reset each epoch. Expired units are written to the epoch metrics.
 
