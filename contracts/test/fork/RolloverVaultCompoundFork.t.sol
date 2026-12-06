@@ -124,6 +124,18 @@ abstract contract RolloverVaultCompoundForkTest is Test {
         assertEq(USDC.balanceOf(address(vault)), 2_800_000);
     }
 
+    /// @dev Revenue sized so the CAP received is about 2% of the 100 CAP held.
+    function test_RateRisesTwoPercent() public {
+        uint256 oneShare = 10 ** vault.decimals();
+        assertApproxEqRel(vault.convertToAssets(oneShare), 1 ether, 1e12);
+        deal(address(USDC), address(vault), 2_012_000);
+
+        uint256 capOut = _compound(0);
+
+        assertApproxEqRel(capOut, 2 ether, 0.001e18);
+        assertApproxEqRel(vault.convertToAssets(oneShare), 1.02 ether, 0.001e18);
+    }
+
     /// @notice Deploys CAP; the concrete contract decides whether it sorts above or below USDC.
     function _deployCap() internal virtual returns (CapToken);
 
