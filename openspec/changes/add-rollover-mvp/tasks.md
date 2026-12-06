@@ -3,7 +3,7 @@
 ## 1. Setup
 
 - [ ] 1.1 Create `contracts/` (Foundry), `server/` (TypeScript) and `web/` (Next.js) in one pnpm workspace, and verify that `forge build` and `pnpm -r build` both succeed
-- [ ] 1.2 Add `.env.example` with the Sepolia RPC, the deployer, agent, owner and buyer keys, the upstream model URL and the epoch length, and verify that `.env` is git-ignored with `git check-ignore .env`
+- [ ] 1.2 Add one `.env.example` per deployable unit as listed in design D13 (no per-actor keys; the deployer uses a Foundry keystore account), and add a typed config loader in `server/`. Verify that `git check-ignore` matches each `.env` and that the server fails fast with the missing variable's name
 - [ ] 1.3 Confirm the Sepolia USDC address supports `receiveWithAuthorization` by reading its bytecode or ABI, and record the address in `.env.example`
 
 ## 2. Capacity token and vault (capacity-vault)
