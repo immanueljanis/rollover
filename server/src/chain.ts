@@ -178,6 +178,11 @@ export class Chain implements VaultReader {
     return Number(await this.public.readContract({ address: this.vault, abi: vaultAbi, functionName: "capacity" }));
   }
 
+  /** The vault admin (`owner()`), who sets the policy and may trigger the scripted rejections. */
+  async admin(): Promise<Address> {
+    return this.public.readContract({ address: this.vault, abi: vaultAbi, functionName: "owner" });
+  }
+
   /** Units per epoch that `holder`'s CAP balance grants, by the same formula as `RolloverVault.capacity`. */
   async capUnits(holder: Address): Promise<number> {
     const balance = await this.public.readContract({
