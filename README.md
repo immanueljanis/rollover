@@ -13,7 +13,7 @@ Built from scratch for ETHGlobal Agentic Markets (Classic track). Everything run
 - **Problem.** Paid AI capacity expires unused every day, while other agents pay full price for the same capacity.
 - **Solution.** Owners deposit capacity into an ERC-4626 vault and get `rCAP`. Each epoch an agent forecasts what the owners will use, reserves it, and sells only the spare to buyer agents over HTTP 402. Revenue is swapped into more capacity on Uniswap v4.
 - **Safety.** The vault, not the agent, enforces the owners' rules. A sale into the owners' reserve or below their price floor reverts on-chain, and we mine those reverts on purpose so you can see them.
-- **Discovery.** A buyer agent needs only the name `vault.rollover.eth`. The endpoint, the share token, the epoch length and the floor are ENS records.
+- **Discovery and trust.** A buyer agent needs only the name `vault.rollover.eth`. The endpoint and the share token are ENS records, and the live price is an ENS record that the vault itself computes. A buyer refuses any quote above the price its name shows, so it trusts the name, not our server.
 - **Result.** In a live 21-epoch run on Sepolia, Rollover used **29.3% of the capacity versus 11.7% without sales (2.5x)**, settled **280 paid requests** on-chain, raised the `rCAP` rate **from 1.1625 to 1.4015 CAP (+20.6%)**, and refused **no owner request for lack of capacity**.
 
 ## Try it in 60 seconds
@@ -54,7 +54,7 @@ flowchart LR
   O["Owners"] -->|"deposit CAP, get rCAP"| V[("Rollover vault<br/>ERC-4626")]
   A["Planning agent<br/>agent.rollover.eth"] -->|"openWindow: reserve, sellable, price"| V
   V -.->|"OverReserve / BelowFloor revert"| A
-  B["Buyer agents<br/>buyer0/1.rollover.eth"] -->|"resolve vault.rollover.eth"| E["ENS records<br/>url, floor, epoch"]
+  B["Buyer agents<br/>buyer0/1.rollover.eth"] -->|"resolve vault.rollover.eth"| E["ENS: vault.rollover.eth<br/>url + live price from the vault"]
   B -->|"HTTP 402 quote, then EIP-3009 payment"| G["Sales gateway"]
   G -->|"serve 1 unit"| P["Capacity provider<br/>OpenAI-compatible model"]
   G -->|"settleSales batch, USDC to the vault"| V
@@ -65,7 +65,7 @@ flowchart LR
 1. **Deposit.** An owner deposits the capacity token `CAP` and receives `rCAP`. One `CAP` grants 10 requests per epoch.
 2. **Plan.** Before each epoch, the agent forecasts every owner's use (P90 of their last 12 epochs), reserves it, and opens a sell window for the rest.
 3. **Enforce.** The vault rejects a window that sells into the owners' minimum reserve (`OverReserve`) or starts below their floor (`BelowFloor`).
-4. **Sell.** Buyer agents find the vault by ENS name, get an HTTP 402 quote, and pay per request with a signed USDC authorization (EIP-3009). Payments settle straight into the vault, never into an agent wallet. Owners keep priority over buyers at all times.
+4. **Sell.** Buyer agents find the vault by ENS name, get an HTTP 402 quote, check it against the price the vault's name shows, and pay per request with a signed USDC authorization (EIP-3009). Payments settle straight into the vault, never into an agent wallet. Owners keep priority over buyers at all times.
 5. **Price.** The quote decays toward the floor as the reset nears, like an airline seat. A unit that expires in a minute is worth more sold cheap than not sold.
 6. **Compound.** The agent swaps the USDC revenue into `CAP` through a Uniswap v4 pool. Each `rCAP` is now backed by more capacity, so its rate rises, like a liquid staking token.
 
@@ -123,21 +123,29 @@ Honest notes: utilization is far from 100% because there were only two buyers; m
 
 ### ENS (ENSv2 on Sepolia)
 
-- **The vault is a name, not an address.** `vault.rollover.eth` carries the records a buyer needs:
+- **The market's records are computed, not written.** `rollover.eth` resolves through our [`LiveResolver`](contracts/src/LiveResolver.sol#L68). For the market records it reads the vault at the block being resolved, so nobody writes them and they cannot be stale or false. Every other record is forwarded to the `PermissionedResolver` that holds the written ones.
 
-  | Record | Value |
-  |---|---|
-  | address | the vault |
-  | `url` | the gateway endpoint |
-  | `rollover.lstoken` | the `rCAP` share token |
-  | `rollover.source` | the capacity behind the vault |
-  | `rollover.epoch` | the epoch length in seconds |
-  | `rollover.floor` | the owners' price floor for the next epoch |
+  | Record on `vault.rollover.eth` | Value | Source |
+  |---|---|---|
+  | address | the vault | written |
+  | `url` | the gateway endpoint | written |
+  | `rollover.lstoken` | the `rCAP` share token | written |
+  | `rollover.source` | the capacity behind the vault | written |
+  | `rollover.epoch` | the epoch length in seconds | written |
+  | `agent-context`, `agent-endpoint[x402]` | ENSIP-26 agent records: how to buy, and the paid endpoint | written |
+  | `rollover.price` | the price per unit right now; it falls during the epoch | **computed from the vault** |
+  | `rollover.sellable` | units still for sale this epoch | **computed from the vault** |
+  | `rollover.floor` | the owners' price floor for the next epoch | **computed from the vault** |
+  | `rollover.rate` | `CAP` per `rCAP`, the yield so far | **computed from the vault** |
 
+- **Every epoch is a name.** `<epoch>.vault.rollover.eth`, for example `172.vault.rollover.eth`, resolves to the vault and serves that epoch's price, capacity, reserve, sellable, sold, floor and opened state ([`_epochText`](contracts/src/LiveResolver.sol#L116)). No subname is ever registered; the resolver answers for every epoch, past, current and next, so each window has a public receipt.
+- **Buyer agents trust the name, not the server.** Before a buyer signs a payment, it reads `rollover.price` of the quote's epoch name and refuses a quote above it ([`quoteCheck`](sim/src/buyer.ts#L35)). The price only falls within an epoch, and the block time trails the wall clock, so an honest quote is never above it. A gateway that overcharges is caught before any money moves.
+- **ENSIP-26 agent records.** `agent-context` tells any agent what Rollover sells, how to pay, and which records to check ([`agentContext`](sim/src/ens.ts#L114)). `agent-endpoint[x402]` is the paid endpoint. ENSIP-26 lists `mcp`, `a2a` and `web` and allows more values; `x402` is our choice.
 - **No hard-coded values anywhere.** The server boots from `VAULT=vault.rollover.eth` ([`server/src/chain.ts`](server/src/chain.ts#L115)). The buyer agents and owner simulators resolve the name and read `url` ([`sim/src/context.ts`](sim/src/context.ts#L34)). The dashboard does the same in the browser ([`resolveVault`](web/lib/chain.ts#L79)).
 - **Every agent has a name.** `agent.rollover.eth`, `buyer0.rollover.eth` and `buyer1.rollover.eth` resolve forward and are also each address's primary name, so the dashboard shows buyers by name.
-- **Records follow the chain.** When the owners change the floor, [`ens-sync`](sim/src/ens.ts#L312) rewrites `rollover.floor` before the new policy's epoch starts. We tested this live: floor 6000, then back to 5000.
-- **Built on ENSv2.** [`ens-setup`](sim/src/ens.ts#L269) registers the parent through the ENSv2 `ETHRegistrar` (commit, wait, register, paid in USDC), deploys a `PermissionedResolver` through the Verifiable Factory, and serves every subname from it (ENSIP-10 wildcard).
+- **Built on ENSv2.** [`ens-setup`](sim/src/ens.ts#L302) registers the parent through the ENSv2 `ETHRegistrar` (commit, wait, register, paid in USDC) and deploys a `PermissionedResolver` through the Verifiable Factory. [`ens-live`](sim/src/ens.ts#L367) then points `rollover.eth` at the `LiveResolver`, which serves every subname by ENSIP-10 wildcard. A fork test resolves through the same ENSv2 `UniversalResolver` that viem uses.
+
+Try it: `pnpm --filter @rollover/sim sim ens-check vault.rollover.eth` prints the written records, the live price, and the current epoch's receipt. Run it twice in the same epoch and `rollover.price` drops toward the floor.
 
 ## Architecture
 
@@ -145,6 +153,7 @@ Honest notes: utilization is far from 100% because there were only two buyers; m
 |---|---|---|
 | `CAP` (ERC-20, mock) | Capacity token: holding it grants N requests per epoch, modeled on DIEM | [`contracts/src/CapToken.sol`](contracts/src/CapToken.sol) |
 | Rollover vault (ERC-4626) | Deposits, `rCAP`, owner policy, sell windows, settlement, compounding | [`contracts/src/RolloverVault.sol`](contracts/src/RolloverVault.sol) |
+| `LiveResolver` (ENSIP-10) | Serves the market's ENS records, computed from the vault, and one name per epoch | [`contracts/src/LiveResolver.sol`](contracts/src/LiveResolver.sol) |
 | Capacity provider | OpenAI-compatible endpoint whose per-epoch quota follows the holder's `CAP` balance | [`server/src/provider/`](server/src/provider) |
 | Sales gateway | Owner access, the 402 quote, paid buyer access, owner priority, batch settlement | [`server/src/gateway/`](server/src/gateway) |
 | Planning agent | Forecast, reserve, price, compounding, scripted rejections | [`server/src/planner/planner.ts`](server/src/planner/planner.ts) |
@@ -162,14 +171,16 @@ All contracts are source-verified on Etherscan.
 | Rollover vault (`rCAP`) | [`0x3a0Ed69808b40025fD50888E4d131F31F1558f5e`](https://sepolia.etherscan.io/address/0x3a0Ed69808b40025fD50888E4d131F31F1558f5e) |
 | Uniswap v4 `PoolManager` | [`0xE03A1074c86CFeDd5C142C4F04F1a1536e203543`](https://sepolia.etherscan.io/address/0xE03A1074c86CFeDd5C142C4F04F1a1536e203543) |
 | USDC (Circle) | [`0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`](https://sepolia.etherscan.io/address/0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238) |
+| `LiveResolver` (ENS records computed from the vault) | [`0x4cbCF704F061FcB13a72e3719e95B15Fe9c9dF76`](https://sepolia.etherscan.io/address/0x4cbCF704F061FcB13a72e3719e95B15Fe9c9dF76) |
 | Seed liquidity router (v4-core test router) | [`0xEb3Eb362ba9913c2dc2f909DfBcb51f16e9C5f1c`](https://sepolia.etherscan.io/address/0xEb3Eb362ba9913c2dc2f909DfBcb51f16e9C5f1c) |
 
 ## ENS names (Sepolia, ENSv2)
 
 | Name | Resolves to | Role |
 |---|---|---|
-| `rollover.eth` | (owned by the admin `0x152E…2843`) | Parent name; its resolver serves every subname |
-| `vault.rollover.eth` | `0x3a0E…f5e` | The vault and its records |
+| `rollover.eth` | (owned by the admin `0x152E…2843`) | Parent name; resolves through the `LiveResolver` |
+| `vault.rollover.eth` | `0x3a0E…f5e` | The vault, its written records and its live market records |
+| `<epoch>.vault.rollover.eth` | `0x3a0E…f5e` | One epoch's window: price, reserve, sellable, sold |
 | `agent.rollover.eth` | `0xF230…AF52` | The planning agent |
 | `buyer0.rollover.eth` | `0xE2f5…C64e` | Buyer agent 0 |
 | `buyer1.rollover.eth` | `0x0b3F…0462` | Buyer agent 1 |
@@ -213,7 +224,7 @@ The fork tests read `RPC_URL` from `contracts/.env`. The example value is a publ
 
 ## How it's made
 
-- **Contracts:** Solidity 0.8.26 with Foundry, OpenZeppelin ERC-4626 and Uniswap v4-core. 79 tests, including Sepolia fork tests against the real `PoolManager` and USDC.
+- **Contracts:** Solidity 0.8.26 with Foundry, OpenZeppelin ERC-4626 and Uniswap v4-core. 95 tests, including Sepolia fork tests against the real `PoolManager`, USDC and the ENSv2 `UniversalResolver`.
 - **Payments:** an x402-style flow. The quote follows the x402 shape; the buyer signs USDC's EIP-3009 `ReceiveWithAuthorization` to the vault, and only the vault can redeem it. The gateway batches up to 20 payments per `settleSales` transaction and falls back to one at a time if a batch fails, so one bad payment cannot block the rest.
 - **Server:** one Node 24 process (TypeScript run directly with type stripping, viem) holds the capacity provider, the sales gateway, the settler and the planning agent. A single transaction queue keeps the agent's nonces in order.
 - **Model:** the provider proxies an OpenAI-compatible upstream (Groq, `qwen/qwen3.8-27b`) with `max_tokens` capped per unit.
