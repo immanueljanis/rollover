@@ -9,6 +9,8 @@ import {RolloverVault} from "../../src/RolloverVault.sol";
 abstract contract VaultFixture is Test {
     uint64 internal constant EPOCH_LENGTH = 60;
     uint256 internal constant UNITS_PER_TOKEN = 10;
+    uint16 internal constant MIN_RESERVE_BPS = 4_000;
+    uint128 internal constant FLOOR_PER_UNIT = 5_000;
 
     CapToken internal cap;
     RolloverVault internal vault;
@@ -19,7 +21,12 @@ abstract contract VaultFixture is Test {
 
     function setUp() public virtual {
         cap = new CapToken(admin);
-        vault = new RolloverVault(cap, admin, EPOCH_LENGTH, UNITS_PER_TOKEN);
+        vault = new RolloverVault(cap, admin, EPOCH_LENGTH, UNITS_PER_TOKEN, _policy(MIN_RESERVE_BPS, FLOOR_PER_UNIT));
+    }
+
+    /// @notice Builds a policy value.
+    function _policy(uint16 minReserveBps, uint128 floorPerUnit) internal pure returns (RolloverVault.Policy memory) {
+        return RolloverVault.Policy({minReserveBps: minReserveBps, floorPerUnit: floorPerUnit});
     }
 
     /// @notice Mints `amount` CAP to `owner` and deposits all of it; returns the shares minted.
