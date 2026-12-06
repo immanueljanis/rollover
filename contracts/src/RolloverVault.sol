@@ -5,6 +5,7 @@ import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {ERC4626} from "@openzeppelin/contracts/token/ERC20/extensions/ERC4626.sol";
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /// @title RolloverVault
 /// @notice Pools a perishable capacity token (CAP) and mints rCAP shares. Sales revenue is compounded into
@@ -17,6 +18,24 @@ contract RolloverVault is ERC4626, Ownable {
     struct Policy {
         uint16 minReserveBps;
         uint128 floorPerUnit;
+    }
+
+    /// @notice How much of one epoch's capacity the agent may sell, and on what terms.
+    /// @param capacity Epoch capacity in units, fixed when the window opens.
+    /// @param reserve Units held back for owners.
+    /// @param sellable Units buyers may buy.
+    /// @param sold Units sold so far.
+    /// @param startPrice Price per unit when the epoch starts, in USDC base units.
+    /// @param policy The policy in force when the window opened. Later policy changes never alter it.
+    /// @param opened True once the window exists.
+    struct Window {
+        uint256 capacity;
+        uint256 reserve;
+        uint256 sellable;
+        uint256 sold;
+        uint256 startPrice;
+        Policy policy;
+        bool opened;
     }
 
     /// @dev Shares carry 6 extra decimals so the first-depositor inflation attack costs 10^6 times
@@ -47,13 +66,22 @@ contract RolloverVault is ERC4626, Ownable {
     Policy private activePolicy;
     Policy private scheduledPolicy;
 
+    mapping(uint256 epoch => Window) private windows;
+
     event AgentSet(address indexed agent);
     event PolicyScheduled(uint256 indexed fromEpoch, uint16 minReserveBps, uint128 floorPerUnit);
+    event WindowOpened(uint256 indexed epoch, uint256 capacity, uint256 reserve, uint256 sellable, uint256 startPrice);
 
     error ZeroAddress();
     error InvalidEpochLength();
     error InvalidUnitsPerToken();
     error InvalidMinReserveBps();
+    error NotAgent();
+    error WindowExists();
+    error EpochClosed();
+    error EpochTooFar();
+    error OverReserve();
+    error BelowFloor();
 
     /// @param cap The capacity token the vault pools.
     /// @param admin The policy admin.
@@ -86,21 +114,68 @@ contract RolloverVault is ERC4626, Ownable {
         _setAgent(agent_);
     }
 
-    /// @notice Schedules `policy` from the next epoch, so the current epoch keeps the rules it started with.
+    /// @notice Schedules `policy` from the first later epoch without an open window, so no open window ever
+    ///         changes its rules. That is the next epoch, or the one after it when the agent already opened
+    ///         the next epoch's window.
     /// @dev A schedule whose first epoch has already started is promoted to active before it is replaced.
-    ///      Two calls in one epoch leave only the second schedule.
+    ///      Two calls in one epoch leave only the second schedule. A replaced schedule that an open window
+    ///      already uses lives on in that window's copy.
     function setPolicy(Policy calldata policy) external onlyOwner {
         _checkPolicy(policy);
         uint256 epoch = currentEpoch();
         if (scheduledPolicyEpoch != 0 && epoch >= scheduledPolicyEpoch) activePolicy = scheduledPolicy;
+        uint256 fromEpoch = windows[epoch + 1].opened ? epoch + 2 : epoch + 1;
         scheduledPolicy = policy;
-        scheduledPolicyEpoch = epoch + 1;
-        emit PolicyScheduled(epoch + 1, policy.minReserveBps, policy.floorPerUnit);
+        scheduledPolicyEpoch = fromEpoch;
+        emit PolicyScheduled(fromEpoch, policy.minReserveBps, policy.floorPerUnit);
+    }
+
+    /// @notice Opens the sell window for the current or the next epoch. The agent opens epoch N+1 during
+    ///         epoch N, so the window is mined before the epoch starts (design D4).
+    /// @dev Fixes the epoch's capacity from current holdings, so deposits made after this call do not change
+    ///      what may be sold. The minimum reserve rounds up, in the owners' favor.
+    /// @param epoch The epoch the window sells.
+    /// @param reserve Units held back for owners; at least the policy minimum.
+    /// @param sellable Units for buyers; at most capacity minus `reserve`.
+    /// @param startPrice Price per unit when the epoch starts; at least the policy floor.
+    function openWindow(uint256 epoch, uint256 reserve, uint256 sellable, uint256 startPrice) external {
+        _checkAgent();
+        uint256 current = currentEpoch();
+        if (epoch < current) revert EpochClosed();
+        if (epoch > current + 1) revert EpochTooFar();
+        if (windows[epoch].opened) revert WindowExists();
+
+        Policy memory policy = policyAt(epoch);
+        uint256 epochCapacity = capacity();
+        uint256 minReserve = Math.mulDiv(epochCapacity, policy.minReserveBps, MAX_BPS, Math.Rounding.Ceil);
+        if (reserve < minReserve || reserve > epochCapacity || sellable > epochCapacity - reserve) {
+            revert OverReserve();
+        }
+        if (startPrice < policy.floorPerUnit) revert BelowFloor();
+
+        windows[epoch] = Window({
+            capacity: epochCapacity,
+            reserve: reserve,
+            sellable: sellable,
+            sold: 0,
+            startPrice: startPrice,
+            policy: policy,
+            opened: true
+        });
+        emit WindowOpened(epoch, epochCapacity, reserve, sellable, startPrice);
+    }
+
+    /// @notice The sell window of `epoch`; `opened` is false when the agent has not opened one.
+    function windowOf(uint256 epoch) external view returns (Window memory) {
+        return windows[epoch];
     }
 
     /// @notice The policy that governs `epoch`.
-    /// @dev Exact for the current epoch and later ones. Windows keep their own copy, so past epochs are not needed.
+    /// @dev An epoch with a window answers with the window's copy. Otherwise the answer is exact for the
+    ///      current epoch and later ones.
     function policyAt(uint256 epoch) public view returns (Policy memory) {
+        Window storage window = windows[epoch];
+        if (window.opened) return window.policy;
         if (scheduledPolicyEpoch != 0 && epoch >= scheduledPolicyEpoch) return scheduledPolicy;
         return activePolicy;
     }
@@ -126,6 +201,11 @@ contract RolloverVault is ERC4626, Ownable {
         if (agent_ == address(0)) revert ZeroAddress();
         agent = agent_;
         emit AgentSet(agent_);
+    }
+
+    /// @dev Windows, settlement and compounding are the agent's only powers (design D9).
+    function _checkAgent() private view {
+        if (msg.sender != agent) revert NotAgent();
     }
 
     /// @dev A reserve above 100% of capacity has no meaning.
