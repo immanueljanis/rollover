@@ -63,7 +63,7 @@ Each module keeps its own boundary. One process means one deploy and no network 
 
 ### D6. Mock provider over an OpenAI-compatible upstream
 - At each epoch start, the provider reads holder `CAP` balances with viem and computes quotas.
-- It forwards requests to an OpenAI-compatible upstream. The upstream is set by env: a small open model, hosted or local.
+- It forwards requests to an OpenAI-compatible upstream. The upstream is set by env: a small open model, hosted or local. The demo uses Groq (`llama-3.1-8b-instant`) because its free tier needs no spend; the choice changes cost only, not behavior.
 - One unit is one completion with `max_tokens` capped.
 - Quotas live in memory and reset each epoch. Expired units are written to the epoch metrics.
 
@@ -168,5 +168,4 @@ Rollback: every component is on testnet. A broken deployment is replaced by a fr
 
 ## Open Questions
 
-- Which OpenAI-compatible upstream serves the mock provider? This changes cost only, not behavior.
 - Which ENS parent name is available on Sepolia?
