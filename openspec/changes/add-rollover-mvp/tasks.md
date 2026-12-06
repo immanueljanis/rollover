@@ -8,15 +8,15 @@
 
 ## 2. Capacity token and vault (capacity-vault)
 
-- [ ] 2.1 Implement the `CAP` ERC-20, mintable by the admin, and verify with a Foundry test that only the admin can mint
-- [ ] 2.2 Implement the ERC-4626 vault with `CAP` as the asset, `rCAP` shares and a decimals offset, and verify the deposit and redeem scenarios with Foundry tests
-- [ ] 2.3 Add the owner policy (minimum reserve in bps, floor) with next-epoch activation and admin-only updates, and verify both policy scenarios with tests
-- [ ] 2.4 Add the agent role and prove that no agent call can move vault assets, and verify with a test in which every agent-callable function is called by the agent and the balances stay unchanged
-- [ ] 2.5 Add the epoch math and the capacity snapshot, and verify the snapshot scenario with a test that deposits after the window opens
+- [x] 2.1 Implement the `CAP` ERC-20, mintable by the admin, and verify with a Foundry test that only the admin can mint
+- [x] 2.2 Implement the ERC-4626 vault with `CAP` as the asset, `rCAP` shares and a decimals offset, and verify the deposit and redeem scenarios with Foundry tests
+- [x] 2.3 Add the owner policy (minimum reserve in bps, floor) with next-epoch activation and admin-only updates, and verify both policy scenarios with tests
+- [x] 2.4 Add the agent role and prove that no agent call can move vault assets, and verify with an invariant test in which the fuzzer calls every vault function as the agent and the vault's CAP never decreases
+- [x] 2.5 Add the epoch math and the capacity view, and verify epoch boundaries and capacity with tests (the snapshot at window open is verified in 3.1)
 
 ## 3. Sell windows and settlement (sale-windows)
 
-- [ ] 3.1 Implement `openWindow` with `WindowExists`, `EpochClosed`, `OverReserve` and `BelowFloor`, and verify each revert and the `WindowOpened` event with tests
+- [ ] 3.1 Implement `openWindow` with `WindowExists`, `EpochClosed`, `OverReserve` and `BelowFloor` and a capacity snapshot, and make a policy change skip epochs whose window is already open. Verify each revert, the `WindowOpened` event, the snapshot scenario (deposit after the window opens) and the policy-after-open scenario with tests
 - [ ] 3.2 Implement `settleSales` through `receiveWithAuthorization` with an EIP-3009 mock token in tests, and verify the sale, sold-out, wrong-recipient and below-floor scenarios
 - [ ] 3.3 Make the batch all-or-nothing and accept the just-ended epoch, and verify with a test in which a batch containing one bad sale leaves the sold count unchanged
 
