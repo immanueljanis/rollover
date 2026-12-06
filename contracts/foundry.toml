@@ -11,3 +11,6 @@ remappings = [
 
 [rpc_endpoints]
 sepolia = "${RPC_URL}"
+
+[lint]
+ignore = ["test/mocks/*.sol"]
