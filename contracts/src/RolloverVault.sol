@@ -264,7 +264,15 @@ contract RolloverVault is ERC4626, Ownable {
         window.sold = sold;
         emit SaleSettled(sale.epoch, sale.buyer, sale.units, sale.amount);
         usdc.receiveWithAuthorization(
-            sale.buyer, address(this), sale.amount, sale.validAfter, sale.validBefore, sale.nonce, sale.v, sale.r, sale.s
+            sale.buyer,
+            address(this),
+            sale.amount,
+            sale.validAfter,
+            sale.validBefore,
+            sale.nonce,
+            sale.v,
+            sale.r,
+            sale.s
         );
     }
 

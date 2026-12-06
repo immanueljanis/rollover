@@ -96,7 +96,10 @@ contract RolloverVaultPolicyTest is VaultFixture {
         vault.setPolicy(_policy(minReserveBps, floorPerUnit));
     }
 
-    function _assertPolicy(RolloverVault.Policy memory actual, uint16 minReserveBps, uint128 floorPerUnit) private pure {
+    function _assertPolicy(RolloverVault.Policy memory actual, uint16 minReserveBps, uint128 floorPerUnit)
+        private
+        pure
+    {
         assertEq(actual.minReserveBps, minReserveBps);
         assertEq(actual.floorPerUnit, floorPerUnit);
     }
