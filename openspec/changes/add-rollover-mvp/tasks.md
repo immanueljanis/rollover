@@ -33,17 +33,17 @@
 
 ## 6. Mock capacity provider (capacity-gateway)
 
-- [ ] 6.1 Implement per-epoch quotas from `CAP` balances with in-memory counters and reset, and verify the quota and expiry scenarios with unit tests
+- [x] 6.1 Implement per-epoch quotas from `CAP` balances with in-memory counters and reset, and verify the quota and expiry scenarios with unit tests
 - [ ] 6.2 Proxy OpenAI-compatible chat completions to the configured upstream with `max_tokens` capped, return 429 with the seconds until reset when the quota is empty, and verify with a `curl` against the running server
-- [ ] 6.3 Expose the list price and epoch length, and verify the pricing response with a `curl`
+- [x] 6.3 Expose the list price and epoch length, and verify the pricing response with a `curl`
 
 ## 7. Sales gateway (capacity-sales)
 
-- [ ] 7.1 Implement owner access with signature authentication and per-owner allowances, and verify both owner scenarios with unit tests
-- [ ] 7.2 Implement the 402 quote with the vault as recipient, and verify the unpaid-request scenario with a `curl`
-- [ ] 7.3 Implement the paid path (verify the authorization, serve, then queue for settlement) and skip settlement on upstream failure, and verify the served, upstream-failure and underpaid scenarios with tests
-- [ ] 7.4 Implement the buyer admission rule (owner priority) and the 409 sold-out reply, and verify the reserve scenario numbers (capacity 100, reserve 55, owners used 20, sold 25) with a unit test
-- [ ] 7.5 Implement the batch settler, which calls `settleSales` about every 15 s, and the per-epoch metrics endpoint, and verify after one live Sepolia epoch that metrics match the `SaleSettled` events
+- [x] 7.1 Implement owner access with signature authentication and per-owner allowances, and verify both owner scenarios with unit tests
+- [x] 7.2 Implement the 402 quote with the vault as recipient, and verify the unpaid-request scenario with a `curl`
+- [x] 7.3 Implement the paid path (verify the authorization, serve, then queue for settlement) and skip settlement on upstream failure, and verify the served, upstream-failure and underpaid scenarios with tests
+- [x] 7.4 Implement the buyer admission rule (owner priority) and the 409 sold-out reply, and verify the reserve scenario numbers (capacity 100, reserve 55, owners used 20, sold 25) with a unit test
+- [x] 7.5 Implement the batch settler, which calls `settleSales` about every 15 s, and the per-epoch metrics endpoint, and verify after one live Sepolia epoch that metrics match the `SaleSettled` events
 
 ## 8. Sell planning (sell-planning)
 
