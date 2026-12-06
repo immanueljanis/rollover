@@ -1,8 +1,10 @@
-# Liquid AI
+# Rollover
 
-**A liquid staking token for perishable AI capacity.**
+**Your AI credit doesn't roll over. Now it does, as yield.**
 
-AI capacity that resets on a schedule expires unused every day. Examples are daily API credit, rate-limited plans, GPU hours and self-hosted model endpoints. Liquid AI lets owners pool that capacity in a vault and receive `lqCAP`, a liquid share token. An agent sells only the capacity the owners will not use to other agents, paid per request. The revenue is compounded into more capacity, so the `lqCAP` exchange rate rises, the same way a liquid staking token's rate does.
+A liquid staking token for perishable AI capacity.
+
+AI capacity that resets on a schedule expires unused every day. Examples are daily API credit, rate-limited plans, GPU hours and self-hosted model endpoints. Rollover lets owners pool that capacity in a vault and receive `rCAP`, a liquid share token. An agent sells only the capacity the owners will not use to other agents, paid per request. The revenue is compounded into more capacity, so the `rCAP` exchange rate rises, the same way a liquid staking token's rate does.
 
 Built for ETHGlobal Agentic Markets (Classic track).
 
@@ -17,24 +19,24 @@ Built for ETHGlobal Agentic Markets (Classic track).
 
 ## How it works
 
-1. **Deposit.** An owner deposits the capacity token (`CAP`) into the vault and receives `lqCAP` shares.
-2. **Plan.** Each epoch, the Liquid AI agent forecasts every owner's usage and reserves it. It opens a sell window for the rest.
+1. **Deposit.** An owner deposits the capacity token (`CAP`) into the vault and receives `rCAP` shares.
+2. **Plan.** Each epoch, the Rollover agent forecasts every owner's usage and reserves it. It opens a sell window for the rest.
 3. **Enforce.** The vault rejects a window that sells into the owners' minimum reserve (`OverReserve`), and any price below the owners' floor (`BelowFloor`).
 4. **Sell.** Buyer agents find the vault through its ENS name, receive an HTTP 402 quote, and pay per request with a signed USDC authorization. Payments settle into the vault, never into an agent wallet. Owners always keep priority.
 5. **Price.** The quote decays toward the floor as the epoch reset approaches. A unit that expires in a minute is worth more sold cheap than not sold.
-6. **Compound.** Revenue is swapped into `CAP` through a Uniswap v4 pool, so each `lqCAP` share is backed by more capacity.
+6. **Compound.** Revenue is swapped into `CAP` through a Uniswap v4 pool, so each `rCAP` share is backed by more capacity.
 
 ## Architecture
 
 | Component | Role |
 |---|---|
 | `CAP` (ERC-20, mock) | Capacity token: holding it grants N inference requests per epoch, modeled on DIEM |
-| Liquid vault (ERC-4626) | Deposits, `lqCAP` shares, owner policy, sell windows, sale settlement, compounding |
+| Rollover vault (ERC-4626) | Deposits, `rCAP` shares, owner policy, sell windows, sale settlement, compounding |
 | Mock provider | OpenAI-compatible endpoint whose quota per holder follows the `CAP` balance and resets each epoch |
 | Sales gateway | Owner access, the 402 quote, paid buyer access, owner priority, batch settlement |
 | Planning agent | Owner demand forecast (P90), reserve proposal, decaying price, compounding |
 | Buyer agents | Run real summarization tasks, compare prices and pay per request within a budget |
-| Dashboard | Capacity per epoch (owner / sold / expired), `lqCAP` rate, price curve, rejected actions |
+| Dashboard | Capacity per epoch (owner / sold / expired), `rCAP` rate, price curve, rejected actions |
 
 Network: Ethereum Sepolia.
 
@@ -47,10 +49,10 @@ Network: Ethereum Sepolia.
 
 This project uses [OpenSpec](https://github.com/Fission-AI/OpenSpec). The specs are committed in `openspec/`:
 
-- `openspec/changes/add-liquid-ai-mvp/proposal.md`: why and what
-- `openspec/changes/add-liquid-ai-mvp/specs/`: the behavior contract per capability
-- `openspec/changes/add-liquid-ai-mvp/design.md`: technical decisions
-- `openspec/changes/add-liquid-ai-mvp/tasks.md`: the implementation checklist
+- `openspec/changes/add-rollover-mvp/proposal.md`: why and what
+- `openspec/changes/add-rollover-mvp/specs/`: the behavior contract per capability
+- `openspec/changes/add-rollover-mvp/design.md`: technical decisions
+- `openspec/changes/add-rollover-mvp/tasks.md`: the implementation checklist
 
 ## AI tools disclosure
 

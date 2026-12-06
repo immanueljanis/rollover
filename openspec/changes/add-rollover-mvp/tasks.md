@@ -9,7 +9,7 @@
 ## 2. Capacity token and vault (capacity-vault)
 
 - [ ] 2.1 Implement the `CAP` ERC-20, mintable by the admin, and verify with a Foundry test that only the admin can mint
-- [ ] 2.2 Implement the ERC-4626 vault with `CAP` as the asset, `lqCAP` shares and a decimals offset, and verify the deposit and redeem scenarios with Foundry tests
+- [ ] 2.2 Implement the ERC-4626 vault with `CAP` as the asset, `rCAP` shares and a decimals offset, and verify the deposit and redeem scenarios with Foundry tests
 - [ ] 2.3 Add the owner policy (minimum reserve in bps, floor) with next-epoch activation and admin-only updates, and verify both policy scenarios with tests
 - [ ] 2.4 Add the agent role and prove that no agent call can move vault assets, and verify with a test in which every agent-callable function is called by the agent and the balances stay unchanged
 - [ ] 2.5 Add the epoch math and the capacity snapshot, and verify the snapshot scenario with a test that deposits after the window opens
@@ -56,7 +56,7 @@
 ## 9. ENS discovery (seller-discovery)
 
 - [ ] 9.1 Register the parent name on Sepolia and create subnames for the vault, the planning agent and each buyer agent, and verify each resolves to the right address
-- [ ] 9.2 Set the vault text records (`url`, `liquidai.lstoken`, `liquidai.source`, `liquidai.epoch`, `liquidai.floor`) and the primary names for the agents, and verify with a read script that only uses the vault name as input
+- [ ] 9.2 Set the vault text records (`url`, `rollover.lstoken`, `rollover.source`, `rollover.epoch`, `rollover.floor`) and the primary names for the agents, and verify with a read script that only uses the vault name as input
 - [ ] 9.3 Update the floor record when the policy changes, and verify that the record matches the on-chain policy before the next epoch
 
 ## 10. Buyer agents and owner simulators (buyer-agent)
@@ -75,18 +75,18 @@
 
 ## 12. Integration and submission
 
-- [ ] 12.1 Run the full system for 20 epochs with two owners and two buyers, and verify that utilization rises over the no-sale baseline, there are 0 owner misses, and the `lqCAP` rate rises
+- [ ] 12.1 Run the full system for 20 epochs with two owners and two buyers, and verify that utilization rises over the no-sale baseline, there are 0 owner misses, and the `rCAP` rate rises
 - [ ] 12.2 Write `FEEDBACK.md` from the team's real experience with the Uniswap v4 integration, and verify that it is committed and that the Uniswap feedback form is submitted
 - [ ] 12.3 Update the README with the live demo link, the contract addresses, the ENS names and the run instructions, and verify each instruction on a clean clone
 - [ ] 12.4 Record the 2 to 4 minute demo video (720p or higher, human voice), and verify that it shows one allowed sale, both rejections and the rising rate
 
 ## 13. Stretch (only after group 12 is complete)
 
-- [ ] 13.1 Add an `lqCAP`/`CAP` v4 pool for instant exit, and verify with a swap on Sepolia
+- [ ] 13.1 Add an `rCAP`/`CAP` v4 pool for instant exit, and verify with a swap on Sepolia
 - [ ] 13.2 Add LLM parsing of owner booking requests into reserve bookings enforced by the gateway, and verify that a booking raises the next window's reserve
-- [ ] 13.3 Restrict the agent key to the vault's `liquidai.floor` and `url` ENS records with access control, and verify that the agent cannot change any other record
+- [ ] 13.3 Restrict the agent key to the vault's `rollover.floor` and `url` ENS records with access control, and verify that the agent cannot change any other record
 
 ## Workflow follow-up
 
-- Archive the change after the submission deadline with `openspec archive add-liquid-ai-mvp`.
+- Archive the change after the submission deadline with `openspec archive add-rollover-mvp`.
 - Verify that the archived specs are in `openspec/specs/` with `openspec list --specs`.

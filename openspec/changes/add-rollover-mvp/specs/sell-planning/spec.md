@@ -47,4 +47,4 @@ For each epoch the agent SHALL record forecast versus actual owner units, sell-t
 
 #### Scenario: Compare with the baseline
 - **WHEN** an epoch ends
-- **THEN** the record shows the units that expired under Liquid AI and the units that would have expired with no sales
+- **THEN** the record shows the units that expired under Rollover and the units that would have expired with no sales

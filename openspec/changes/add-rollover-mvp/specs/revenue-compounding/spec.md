@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Turns sales revenue into yield for share holders. USDC earned by the vault buys more capacity token, so each `lqCAP` share is backed by more capacity over time. This mirrors how a liquid staking token's exchange rate rises.
+Turns sales revenue into yield for share holders. USDC earned by the vault buys more capacity token, so each `rCAP` share is backed by more capacity over time. This mirrors how a liquid staking token's exchange rate rises.
 
 ## ADDED Requirements
 

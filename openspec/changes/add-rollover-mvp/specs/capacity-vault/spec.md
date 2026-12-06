@@ -7,11 +7,11 @@ Lets owners of perishable AI capacity pool their capacity token in one vault. In
 ## ADDED Requirements
 
 ### Requirement: Deposit mints shares
-The vault SHALL accept deposits of the capacity token. For each deposit it SHALL mint `lqCAP` shares to the depositor at the current exchange rate (total capacity token held divided by total shares).
+The vault SHALL accept deposits of the capacity token. For each deposit it SHALL mint `rCAP` shares to the depositor at the current exchange rate (total capacity token held divided by total shares).
 
 #### Scenario: First deposit
 - **WHEN** an owner deposits 10 CAP into an empty vault
-- **THEN** the owner receives `lqCAP` shares and the vault's total assets equal 10 CAP
+- **THEN** the owner receives `rCAP` shares and the vault's total assets equal 10 CAP
 
 #### Scenario: Deposit after the rate has risen
 - **WHEN** the exchange rate is 1.1 CAP per share and an owner deposits 11 CAP

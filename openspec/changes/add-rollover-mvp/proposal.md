@@ -2,11 +2,11 @@
 
 ## Why
 
-AI capacity that resets on a schedule expires unused every day. Examples are daily API credit such as Venice DIEM, rate-limited plans, GPU hours and self-hosted model endpoints. At the same time, other agents pay list price for the same capacity. No legal channel lets an owner sell only today's spare capacity while keeping their own access. Liquid AI fills that gap with a liquid staking token for perishable AI capacity. Agents can pay per call now (x402), and daily-reset capacity already exists as an on-chain token (DIEM), so the timing is right.
+AI capacity that resets on a schedule expires unused every day. Examples are daily API credit such as Venice DIEM, rate-limited plans, GPU hours and self-hosted model endpoints. At the same time, other agents pay list price for the same capacity. No legal channel lets an owner sell only today's spare capacity while keeping their own access. Rollover fills that gap with a liquid staking token for perishable AI capacity. Agents can pay per call now (x402), and daily-reset capacity already exists as an on-chain token (DIEM), so the timing is right.
 
 ## What Changes
 
-- Add a vault that takes deposits of a capacity token and mints a liquid share token (`lqCAP`). The share's exchange rate rises as sales revenue is compounded.
+- Add a vault that takes deposits of a capacity token and mints a liquid share token (`rCAP`). The share's exchange rate rises as sales revenue is compounded.
 - Add per-epoch sell windows. The vault rejects any window that sells into the owners' reserve, and any price below the owners' floor.
 - Add a mock capacity provider. A holder's quota per epoch comes from its capacity token balance, and unused quota expires at each epoch reset.
 - Add a sales gateway. Owners use their own allowance first. Buyer agents pay per request with signed USDC authorizations that settle into the vault, never into an agent wallet.
@@ -18,7 +18,7 @@ AI capacity that resets on a schedule expires unused every day. Examples are dai
 ## Capabilities
 
 ### New Capabilities
-- `capacity-vault`: deposits, redemptions, the `lqCAP` share accounting, the owner policy (minimum reserve, price floor) and the limits on the agent role.
+- `capacity-vault`: deposits, redemptions, the `rCAP` share accounting, the owner policy (minimum reserve, price floor) and the limits on the agent role.
 - `sale-windows`: on-chain per-epoch sell windows and per-sale settlement, with the over-reserve, below-floor and sold-out rejections.
 - `capacity-gateway`: the mock capacity provider that grants quota per epoch from a capacity token balance and expires the unused quota.
 - `capacity-sales`: owner access and paid buyer access, owner priority, and payment settlement into the vault.

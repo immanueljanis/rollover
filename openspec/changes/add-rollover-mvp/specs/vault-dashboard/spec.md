@@ -14,7 +14,7 @@ The dashboard SHALL show, for each recent epoch, capacity split into owner use, 
 - **THEN** the bar shows 50 owner, 40 sold and 10 expired, next to a baseline of 50 expired
 
 ### Requirement: Exchange rate history
-The dashboard SHALL plot the `lqCAP` exchange rate after each compound. It SHALL show the change since the first deposit.
+The dashboard SHALL plot the `rCAP` exchange rate after each compound. It SHALL show the change since the first deposit.
 
 #### Scenario: Rate after compounds
 - **WHEN** three compounds have raised the rate from 1.000 to 1.031

@@ -7,7 +7,7 @@ Serves the vault's capacity to two kinds of callers: owners, who use their own s
 ## ADDED Requirements
 
 ### Requirement: Owner allowance
-The gateway SHALL give each owner an allowance per epoch equal to the epoch capacity times the owner's share of total `lqCAP`. Owner requests SHALL be authenticated by a signature from the owner's address and SHALL NOT require payment.
+The gateway SHALL give each owner an allowance per epoch equal to the epoch capacity times the owner's share of total `rCAP`. Owner requests SHALL be authenticated by a signature from the owner's address and SHALL NOT require payment.
 
 #### Scenario: Owner within allowance
 - **WHEN** an owner holds 40% of shares, epoch capacity is 100 units, and the owner has used 10 units

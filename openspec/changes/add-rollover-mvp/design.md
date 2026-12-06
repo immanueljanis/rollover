@@ -18,13 +18,13 @@ See `proposal.md` (Why) for the motivation and `specs/` for the behavior contrac
 ## Goals / Non-Goals
 
 **Goals:**
-- Prove the full loop on Sepolia: deposit, owner use, sell window, paid sales, compounding and a rising `lqCAP` rate.
+- Prove the full loop on Sepolia: deposit, owner use, sell window, paid sales, compounding and a rising `rCAP` rate.
 - Make the two agent rejections (`OverReserve`, `BelowFloor`) happen on-chain and appear on the explorer.
 - Keep every buyer payment flowing to the vault, never to an agent wallet.
 
 **Non-Goals:**
 - Integration with real providers (DIEM, GPU hosts), and any custody of real-provider API keys.
-- A secondary market for `lqCAP`. The `lqCAP`/`CAP` pool is a stretch task.
+- A secondary market for `rCAP`. The `rCAP`/`CAP` pool is a stretch task.
 - Privacy of prompts that pass through the gateway (TEE is future work).
 - Production-grade oracle pricing for compounding.
 
@@ -36,7 +36,7 @@ ENS, the Uniswap v4 PoolManager (`0xE03A1074c86CFeDd5C142C4F04F1a1536e203543`, w
 - *Alternative rejected: Base Sepolia.* ENS names live on Sepolia L1, so records would point across chains and add work.
 
 ### D2. ERC-4626 vault with `CAP` as the asset
-The vault is an ERC-4626 vault, and its share is `lqCAP`. Revenue is compounded into `CAP`, so `convertToAssets` rises. That is the liquid staking behavior.
+The vault is an ERC-4626 vault, and its share is `rCAP`. Revenue is compounded into `CAP`, so `convertToAssets` rises. That is the liquid staking behavior.
 - We use OpenZeppelin's ERC-4626 with a decimals offset, which defends against the first-depositor inflation attack.
 - *Alternative rejected: a reward-per-share accumulator that pays USDC.* It has no rising exchange rate, so the share is less useful as a liquid token.
 
@@ -95,13 +95,13 @@ Wallet libraries estimate gas first. A reverting call is then refused locally an
 - **Parent name:** registered on Sepolia during setup; choose an available name.
 - **Vault subname:**
   - address record = vault
-  - text records: `url`, `liquidai.lstoken`, `liquidai.source`, `liquidai.epoch`, `liquidai.floor`
+  - text records: `url`, `rollover.lstoken`, `rollover.source`, `rollover.epoch`, `rollover.floor`
 - **Agent subnames:** one per agent, each with a primary name set, so `SaleSettled` buyers show by name.
-- **Stretch:** grant the agent key permission to edit only the vault's `liquidai.floor` and `url` records, using ENS access control.
+- **Stretch:** grant the agent key permission to edit only the vault's `rollover.floor` and `url` records, using ENS access control.
 
 ### D12. Dashboard data sources
 The dashboard (`web/`, Next.js) reads two sources:
-- `WindowOpened`, `SaleSettled` and `Compounded` events and the `lqCAP` exchange rate, from Sepolia through viem
+- `WindowOpened`, `SaleSettled` and `Compounded` events and the `rCAP` exchange rate, from Sepolia through viem
 - per-epoch metrics, the current quote and the reverted transaction list, from the gateway
 
 ## Risks / Trade-offs
