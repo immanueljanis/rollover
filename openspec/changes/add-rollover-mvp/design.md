@@ -116,7 +116,7 @@ Each deployable unit owns its config and its `.env.example`. No root `.env` is s
 
 Why this split:
 - Deploy parameters are written once, into the vault, and every other unit reads them back. A value therefore cannot drift between services.
-- Owners and buyers are simulation actors, not configuration. `sim` derives as many accounts as it needs from one mnemonic, and the counts are CLI flags (`--owners 3 --buyers 2`).
+- Owners and buyers are simulation actors, not configuration. `sim` derives as many accounts as it needs from one mnemonic, and the counts are CLI flags (`--owners 3 --buyers 2`). Owner i uses `m/44'/60'/0'/0/i` and buyer i uses `m/44'/60'/1'/0/i`, so changing one count never moves the other group's addresses.
 - *Alternative rejected:* one key variable per actor (`OWNER_A_PRIVATE_KEY`, ...). It fixes the actor count in config and spreads keys across one shared file.
 
 ### D14. Package layout: a pure domain core and adapters at the edges
