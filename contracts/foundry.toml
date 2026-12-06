@@ -15,3 +15,6 @@ sepolia = "${RPC_URL}"
 
 [lint]
 ignore = ["test/mocks/*.sol"]
+
+[etherscan]
+sepolia = { key = "${ETHERSCAN_API_KEY}" }
