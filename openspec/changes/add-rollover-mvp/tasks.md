@@ -68,10 +68,10 @@
 
 ## 11. Dashboard (vault-dashboard)
 
-- [ ] 11.1 Build the per-epoch capacity bars (owner, sold, expired, baseline), and verify them in a browser against the metrics of three finished epochs
-- [ ] 11.2 Build the exchange-rate chart from `Compounded` events, and verify that the change shown since the first deposit matches `convertToAssets`
-- [ ] 11.3 Build the live price curve with list price and current-time marker, and verify that the shown quote equals the gateway's 402 quote
-- [ ] 11.4 Build the rejected-actions log with explorer links and the owner-miss indicator, and verify that both scripted reverts appear with working links
+- [x] 11.1 Build the per-epoch capacity bars (owner, sold, expired, baseline), and verify them in a browser against the metrics of three finished epochs
+- [x] 11.2 Build the exchange-rate chart from `Compounded` events, and verify that the change shown since the first deposit matches `convertToAssets`
+- [x] 11.3 Build the live price curve with list price and current-time marker, and verify that the shown quote equals the gateway's 402 quote
+- [x] 11.4 Build the rejected-actions log with explorer links and the owner-miss indicator, and verify that both scripted reverts appear with working links
 
 ## 12. Integration and submission
 
