@@ -8,7 +8,7 @@ AI capacity that resets on a schedule expires unused every day. Examples are dai
 
 Built for ETHGlobal Agentic Markets (Classic track).
 
-> Status: in progress. Contract addresses, ENS names and the live demo link will be added here when they are deployed.
+> Status: in progress. The contracts are live on Sepolia (below). ENS names and the live demo link will be added here when they are ready.
 
 ## The problem
 
@@ -38,7 +38,17 @@ Built for ETHGlobal Agentic Markets (Classic track).
 | Buyer agents | Run real summarization tasks, compare prices and pay per request within a budget |
 | Dashboard | Capacity per epoch (owner / sold / expired), `rCAP` rate, price curve, rejected actions |
 
-Network: Ethereum Sepolia.
+## Contracts (Ethereum Sepolia)
+
+| Contract | Address |
+|---|---|
+| `CAP` capacity token | [`0x56A18B26665De96d2b98E57190bFBF76a028130d`](https://sepolia.etherscan.io/address/0x56A18B26665De96d2b98E57190bFBF76a028130d) |
+| Rollover vault (`rCAP` shares) | [`0x3a0Ed69808b40025fD50888E4d131F31F1558f5e`](https://sepolia.etherscan.io/address/0x3a0Ed69808b40025fD50888E4d131F31F1558f5e) |
+| Uniswap v4 `PoolManager` | [`0xE03A1074c86CFeDd5C142C4F04F1a1536e203543`](https://sepolia.etherscan.io/address/0xE03A1074c86CFeDd5C142C4F04F1a1536e203543) |
+| USDC (Circle) | [`0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`](https://sepolia.etherscan.io/address/0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238) |
+| Seed liquidity router (v4-core test router) | [`0xEb3Eb362ba9913c2dc2f909DfBcb51f16e9C5f1c`](https://sepolia.etherscan.io/address/0xEb3Eb362ba9913c2dc2f909DfBcb51f16e9C5f1c) |
+
+The CAP/USDC pool has the id `0xee8a275fad78fc4f8d4824b21974787496f173757303badea131aeb1eec7c8f5` (0.30% fee, tick spacing 60, no hook). It opened at 1 CAP = 1 USDC with 10 USDC of seed liquidity.
 
 ## Partner integrations
 
