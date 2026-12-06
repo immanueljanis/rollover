@@ -137,8 +137,8 @@ export class Planner {
 
   private async openWith(epoch: number, reserve: number, sellable: number, price: number, demand: number) {
     const mined = await this.chain.write("openWindow", [BigInt(epoch), BigInt(reserve), BigInt(sellable), BigInt(price)]);
-    this.gateway.setForecast(epoch, demand);
     await this.gateway.refresh(epoch);
+    this.gateway.setForecast(epoch, demand);
     this.note(epoch, `window opened: reserve ${reserve}, sellable ${sellable}, start ${price} (${mined.hash})`);
   }
 

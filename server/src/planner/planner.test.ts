@@ -45,7 +45,7 @@ function setup(firstWrite: () => Mined) {
     settler,
     10_000,
   );
-  return { writes, planner: new Planner(chain, gateway, 10_000) };
+  return { writes, gateway, planner: new Planner(chain, gateway, 10_000) };
 }
 
 test("revert reasons are the vault's custom error names", () => {
@@ -64,9 +64,10 @@ test("agent recovers from OverReserve with the policy minimum reserve in the sam
 });
 
 test("a new owner without history is forecast at the full allowance, so nothing is sellable", async () => {
-  const { writes, planner } = setup(() => ({ hash: "0x01", reverted: false }));
+  const { writes, gateway, planner } = setup(() => ({ hash: "0x01", reverted: false }));
   await planner.tick();
   assert.deepEqual(writes[0].args, [5n, 100n, 0n, 8_000n]);
+  assert.equal(gateway.metrics().find((record) => record.epoch === 6)?.forecast, 100);
 });
 
 test("the scripted rejection mode mines one over-reserve and one below-floor window", async () => {
