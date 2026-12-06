@@ -62,8 +62,8 @@
 ## 10. Buyer agents and owner simulators (buyer-agent)
 
 - [ ] 10.1 Implement a buyer agent that discovers the vault by ENS name, runs a summarization task with a real model call per document, and verify that 20 documents give 20 stored results
-- [ ] 10.2 Add the price comparison against the list price and the agent maximum, plus the budget limit, and verify the cheaper, above-maximum and budget scenarios with unit tests
-- [ ] 10.3 Add the end-of-run spend report, and verify it against the `SaleSettled` events of the run
+- [x] 10.2 Add the price comparison against the list price and the agent maximum, plus the budget limit, and verify the cheaper, above-maximum and budget scenarios with unit tests
+- [x] 10.3 Add the end-of-run spend report, and verify it against the `SaleSettled` events of the run
 - [ ] 10.4 Add owner usage simulators with a repeating burst pattern, and verify that the forecast reserve follows the pattern over 10 epochs
 
 ## 11. Dashboard (vault-dashboard)
