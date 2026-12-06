@@ -10,5 +10,9 @@
   "devDependencies": {
     "@types/node": "^24",
     "typescript": "^5"
+  },
+  "dependencies": {
+    "@rollover/core": "workspace:*",
+    "viem": "^2.58.10"
   }
 }
