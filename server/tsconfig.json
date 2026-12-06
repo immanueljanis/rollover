@@ -6,11 +6,11 @@
     "strict": true,
     "skipLibCheck": true,
     "erasableSyntaxOnly": true,
-    "rewriteRelativeImportExtensions": true,
     "verbatimModuleSyntax": true,
-    "outDir": "dist",
-    "rootDir": "src"
+    "allowImportingTsExtensions": true,
+    "noEmit": true
   },
-  "include": ["src"],
-  "exclude": ["src/**/*.test.ts"]
+  "include": [
+    "src"
+  ]
 }
