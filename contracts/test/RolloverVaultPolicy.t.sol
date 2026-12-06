@@ -1,0 +1,72 @@
+/// SPDX-License-Identifier: MIT
+pragma solidity 0.8.26;
+
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {RolloverVault} from "../src/RolloverVault.sol";
+import {VaultFixture} from "./utils/VaultFixture.sol";
+
+/// @notice Only the admin changes the owners' policy, and a change applies from the next epoch.
+contract RolloverVaultPolicyTest is VaultFixture {
+    function test_InitialPolicyAppliesFromGenesis() public view {
+        _assertPolicy(vault.policyAt(0), MIN_RESERVE_BPS, FLOOR_PER_UNIT);
+        assertEq(vault.scheduledPolicyEpoch(), 0);
+    }
+
+    function test_ChangeAppliesFromNextEpoch() public {
+        _warpToEpoch(5);
+
+        vm.expectEmit(address(vault));
+        emit RolloverVault.PolicyScheduled(6, 6_000, 7_000);
+        _setPolicyAsAdmin(6_000, 7_000);
+
+        _assertPolicy(vault.policyAt(5), MIN_RESERVE_BPS, FLOOR_PER_UNIT);
+        _assertPolicy(vault.policyAt(6), 6_000, 7_000);
+    }
+
+    function test_ActivatedScheduleSurvivesTheNextChange() public {
+        _warpToEpoch(5);
+        _setPolicyAsAdmin(6_000, 7_000);
+        _warpToEpoch(9);
+        _setPolicyAsAdmin(8_000, 9_000);
+
+        _assertPolicy(vault.policyAt(9), 6_000, 7_000);
+        _assertPolicy(vault.policyAt(10), 8_000, 9_000);
+    }
+
+    function test_SecondChangeInSameEpochReplacesTheSchedule() public {
+        _warpToEpoch(5);
+        _setPolicyAsAdmin(6_000, 7_000);
+        _setPolicyAsAdmin(5_000, 5_500);
+
+        _assertPolicy(vault.policyAt(5), MIN_RESERVE_BPS, FLOOR_PER_UNIT);
+        _assertPolicy(vault.policyAt(6), 5_000, 5_500);
+    }
+
+    function test_RevertWhen_NonAdminSetsPolicy() public {
+        vm.prank(ownerA);
+        vm.expectRevert(abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, ownerA));
+        vault.setPolicy(_policy(0, 1));
+
+        _assertPolicy(vault.policyAt(1), MIN_RESERVE_BPS, FLOOR_PER_UNIT);
+    }
+
+    function test_RevertWhen_ReserveAboveFullCapacity() public {
+        vm.prank(admin);
+        vm.expectRevert(RolloverVault.InvalidMinReserveBps.selector);
+        vault.setPolicy(_policy(10_001, FLOOR_PER_UNIT));
+    }
+
+    function _setPolicyAsAdmin(uint16 minReserveBps, uint128 floorPerUnit) private {
+        vm.prank(admin);
+        vault.setPolicy(_policy(minReserveBps, floorPerUnit));
+    }
+
+    function _warpToEpoch(uint256 epoch) private {
+        vm.warp(vault.epochStart(epoch));
+    }
+
+    function _assertPolicy(RolloverVault.Policy memory actual, uint16 minReserveBps, uint128 floorPerUnit) private pure {
+        assertEq(actual.minReserveBps, minReserveBps);
+        assertEq(actual.floorPerUnit, floorPerUnit);
+    }
+}
