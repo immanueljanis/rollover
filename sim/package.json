@@ -1,0 +1,21 @@
+{
+  "name": "@rollover/sim",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "sim": "node --env-file-if-exists=.env src/index.ts"
+  },
+  "dependencies": {
+    "@rollover/core": "workspace:*",
+    "viem": "^2.58.10"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

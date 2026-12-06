@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - server
+  - sim
   - web
 
 allowBuilds:

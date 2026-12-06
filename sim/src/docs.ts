@@ -1,0 +1,23 @@
+/** The buyer agents' task input: short notes to summarize, one completion each (task 10.1). */
+export const DOCUMENTS: readonly string[] = [
+  "The city council approved a plan to add 40 km of protected bike lanes over three years. Funding comes from a parking fee increase. Shop owners on Main Street asked for loading zones to stay.",
+  "A coffee roaster moved to solar power and cut its electricity bill by 60%. The panels paid for themselves in four years. The owner now sells surplus power back to the grid in summer.",
+  "Researchers trained a small language model on legal contracts. It flags unusual termination clauses with 91% precision. Lawyers still review every flagged clause by hand.",
+  "A logistics firm replaced paper delivery notes with a phone app. Disputes about missing parcels fell by half. Drivers complained that the app drains their batteries.",
+  "The school district will start classes 45 minutes later next autumn. Studies linked early starts to poor sleep in teenagers. Bus routes must be redesigned before the change.",
+  "A hospital tested an AI triage tool in its emergency room. Waiting times for urgent cases dropped by 12 minutes on average. Nurses can override the tool's ranking at any time.",
+  "A bakery chain introduced a four-day work week for kitchen staff. Sick days fell and hiring became easier. Opening hours stayed the same through new shift patterns.",
+  "Farmers in the valley share one weather station network. Frost alerts arrive by text message at night. Orchard losses from late frost were lower than in any of the last ten years.",
+  "A startup rents idle GPU servers from universities overnight. Students train models on the same machines during the day. The revenue funds new hardware for the labs.",
+  "The public library now lends tools as well as books. Drills and ladders are the most borrowed items. Members must watch a short safety video before the first loan.",
+  "An online shop added a carbon estimate to every checkout page. A fifth of buyers chose the slower, lower-carbon delivery option. Returns did not change.",
+  "A port authority put sensors on its cranes to predict failures. Unplanned downtime dropped by a third in the first year. The sensor data also showed which operators needed more training.",
+  "The museum digitized 12,000 photographs from its archive. Volunteers wrote captions for each one. The collection is free to browse and download for non-commercial use.",
+  "A ride-share co-op is owned by its drivers. It charges riders the same fares as rivals but keeps a smaller commission. Membership doubled after a fare dispute with a larger app.",
+  "A water utility found leaks with acoustic loggers on its pipes. Repair crews fixed 300 leaks before they reached the surface. Water loss fell from 25% to 17%.",
+  "A translation agency uses machine translation for first drafts. Human editors then correct tone and terminology. Turnaround times are now two days instead of five.",
+  "The regional airport added a direct route to the capital. Business travel demand covered the first year's costs. Noise complaints from nearby villages are under review.",
+  "A recycling plant installed optical sorters for plastics. Contamination in its output bales dropped below 2%. Buyers now pay a premium for the cleaner material.",
+  "A gym chain lets members pause their contract for up to three months a year. Cancellations fell sharply after the change. Revenue per member stayed almost flat.",
+  "A bank tested voice authentication for phone support. Calls became 40 seconds shorter on average. Customers can still choose security questions instead.",
+];
