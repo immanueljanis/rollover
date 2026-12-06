@@ -83,11 +83,14 @@ Each name is also the primary (reverse) name of its address, so the dashboard an
 You need Node 24 or later, pnpm 11 and Foundry.
 
 ```sh
-git clone --recurse-submodules https://github.com/immanueljanis/rollover.git
+git clone https://github.com/immanueljanis/rollover.git
 cd rollover
+git submodule update --init
 pnpm install
 pnpm test
 ```
+
+The contracts need only the three direct submodules. A recursive init also pulls v4-core's own nested test dependencies, which the build does not use and whose deep paths can fail on Windows.
 
 `pnpm test` runs the unit tests of `packages/core`, `server`, `sim` and `web`. For the contracts:
 
