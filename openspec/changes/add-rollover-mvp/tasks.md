@@ -55,9 +55,9 @@
 
 ## 9. ENS discovery (seller-discovery)
 
-- [ ] 9.1 Register the parent name on Sepolia and create subnames for the vault, the planning agent and each buyer agent, and verify each resolves to the right address
-- [ ] 9.2 Set the vault text records (`url`, `rollover.lstoken`, `rollover.source`, `rollover.epoch`, `rollover.floor`) and the primary names for the agents, and verify with a read script that only uses the vault name as input
-- [ ] 9.3 Update the floor record when the policy changes, and verify that the record matches the on-chain policy before the next epoch
+- [x] 9.1 Register the parent name on Sepolia and create subnames for the vault, the planning agent and each buyer agent, and verify each resolves to the right address
+- [x] 9.2 Set the vault text records (`url`, `rollover.lstoken`, `rollover.source`, `rollover.epoch`, `rollover.floor`) and the primary names for the agents, and verify with a read script that only uses the vault name as input
+- [x] 9.3 Update the floor record when the policy changes, and verify that the record matches the on-chain policy before the next epoch
 
 ## 10. Buyer agents and owner simulators (buyer-agent)
 
