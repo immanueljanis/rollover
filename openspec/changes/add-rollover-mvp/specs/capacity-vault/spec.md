@@ -25,11 +25,15 @@ The vault SHALL burn shares on redemption. It SHALL return the matching amount o
 - **THEN** the owner receives their pro-rata capacity token, and their owner allowance for later epochs becomes zero
 
 ### Requirement: Owner policy bounds selling
-The vault SHALL store a policy with a minimum reserve in basis points of epoch capacity and a price floor per capacity unit in USDC. Only the policy admin MAY change the policy. A change SHALL apply from the next epoch.
+The vault SHALL store a policy with a minimum reserve in basis points of epoch capacity and a price floor per capacity unit in USDC. Only the policy admin MAY change the policy. A change SHALL apply from the first later epoch that has no open window, so an open window never changes its rules.
 
 #### Scenario: Policy change takes effect next epoch
-- **WHEN** the policy admin raises the minimum reserve during epoch 5
+- **WHEN** the policy admin raises the minimum reserve during epoch 5, before the window for epoch 6 opens
 - **THEN** windows for epoch 5 keep the old minimum, and windows for epoch 6 use the new minimum
+
+#### Scenario: Policy change after the next window opened
+- **WHEN** the policy admin changes the policy during epoch 5, after the window for epoch 6 is already open
+- **THEN** epoch 6 keeps the old policy, and the change applies from epoch 7
 
 #### Scenario: Non-admin cannot change the policy
 - **WHEN** any address other than the policy admin calls the policy update
