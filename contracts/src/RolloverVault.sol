@@ -37,26 +37,34 @@ contract RolloverVault is ERC4626, Ownable {
     /// @dev 10 ** CAP decimals, so `capacity` works in whole tokens.
     uint256 private immutable capUnit;
 
+    /// @notice The planning agent. It may only open windows, settle sales and compound; no function lets it
+    ///         move vault assets anywhere else (design D9).
+    address public agent;
+
     /// @notice First epoch of `scheduledPolicy`; 0 while nothing is scheduled.
     uint256 public scheduledPolicyEpoch;
 
     Policy private activePolicy;
     Policy private scheduledPolicy;
 
+    event AgentSet(address indexed agent);
     event PolicyScheduled(uint256 indexed fromEpoch, uint16 minReserveBps, uint128 floorPerUnit);
 
+    error ZeroAddress();
     error InvalidEpochLength();
     error InvalidUnitsPerToken();
     error InvalidMinReserveBps();
 
     /// @param cap The capacity token the vault pools.
     /// @param admin The policy admin.
+    /// @param agent_ The planning agent.
     /// @param epochLength_ Seconds per epoch.
     /// @param unitsPerToken_ Capacity units one whole CAP grants per epoch.
     /// @param policy The selling rules from epoch 0.
     constructor(
         IERC20Metadata cap,
         address admin,
+        address agent_,
         uint64 epochLength_,
         uint256 unitsPerToken_,
         Policy memory policy
@@ -67,9 +75,15 @@ contract RolloverVault is ERC4626, Ownable {
         genesis = block.timestamp;
         epochLength = epochLength_;
         unitsPerToken = unitsPerToken_;
+        _setAgent(agent_);
         activePolicy = policy;
         emit PolicyScheduled(0, policy.minReserveBps, policy.floorPerUnit);
         capUnit = 10 ** cap.decimals();
+    }
+
+    /// @notice Replaces the planning agent, for example after a key rotation.
+    function setAgent(address agent_) external onlyOwner {
+        _setAgent(agent_);
     }
 
     /// @notice Schedules `policy` from the next epoch, so the current epoch keeps the rules it started with.
@@ -105,6 +119,13 @@ contract RolloverVault is ERC4626, Ownable {
     /// @dev A window fixes this value for its epoch when it opens, so later deposits do not change it.
     function capacity() public view returns (uint256) {
         return totalAssets() * unitsPerToken / capUnit;
+    }
+
+    /// @dev The zero address would leave windows, settlement and compounding without a caller.
+    function _setAgent(address agent_) private {
+        if (agent_ == address(0)) revert ZeroAddress();
+        agent = agent_;
+        emit AgentSet(agent_);
     }
 
     /// @dev A reserve above 100% of capacity has no meaning.

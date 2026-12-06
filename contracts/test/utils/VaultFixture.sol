@@ -5,7 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {CapToken} from "../../src/CapToken.sol";
 import {RolloverVault} from "../../src/RolloverVault.sol";
 
-/// @notice Shared setup for vault tests: a CAP token, a vault, an admin and two capacity owners.
+/// @notice Shared setup for vault tests: a CAP token, a vault, an admin, the planning agent and two capacity owners.
 abstract contract VaultFixture is Test {
     uint64 internal constant EPOCH_LENGTH = 60;
     uint256 internal constant UNITS_PER_TOKEN = 10;
@@ -16,12 +16,18 @@ abstract contract VaultFixture is Test {
     RolloverVault internal vault;
 
     address internal admin = makeAddr("admin");
+    address internal agent = makeAddr("agent");
     address internal ownerA = makeAddr("ownerA");
     address internal ownerB = makeAddr("ownerB");
 
     function setUp() public virtual {
         cap = new CapToken(admin);
-        vault = new RolloverVault(cap, admin, EPOCH_LENGTH, UNITS_PER_TOKEN, _policy(MIN_RESERVE_BPS, FLOOR_PER_UNIT));
+        vault = _newVault(EPOCH_LENGTH, UNITS_PER_TOKEN);
+    }
+
+    /// @notice Deploys a vault with the fixture's admin, agent and policy; tests vary only the clock settings.
+    function _newVault(uint64 epochLength, uint256 unitsPerToken) internal returns (RolloverVault) {
+        return new RolloverVault(cap, admin, agent, epochLength, unitsPerToken, _policy(MIN_RESERVE_BPS, FLOOR_PER_UNIT));
     }
 
     /// @notice Builds a policy value.

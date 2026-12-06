@@ -40,11 +40,11 @@ contract RolloverVaultEpochTest is VaultFixture {
 
     function test_RevertWhen_EpochLengthIsZero() public {
         vm.expectRevert(RolloverVault.InvalidEpochLength.selector);
-        new RolloverVault(cap, admin, 0, UNITS_PER_TOKEN, _policy(MIN_RESERVE_BPS, FLOOR_PER_UNIT));
+        _newVault(0, UNITS_PER_TOKEN);
     }
 
     function test_RevertWhen_UnitsPerTokenIsZero() public {
         vm.expectRevert(RolloverVault.InvalidUnitsPerToken.selector);
-        new RolloverVault(cap, admin, EPOCH_LENGTH, 0, _policy(MIN_RESERVE_BPS, FLOOR_PER_UNIT));
+        _newVault(EPOCH_LENGTH, 0);
     }
 }
